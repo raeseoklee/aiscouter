@@ -1,0 +1,59 @@
+/* ========================================================================== 12. HELP */
+.hlp{min-height:100vh;background:var(--page)}
+.hl{max-width:1440px;margin:0 auto;padding:28px var(--page-x) 80px;display:grid;grid-template-columns:280px minmax(0,1fr);gap:40px;align-items:start}
+.hl-side{position:sticky;top:20px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 40px);min-width:0}
+.hl-q{width:100%;flex:none}
+.hl-q input{width:100%}
+.hl-toc{flex:0 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);padding:12px 8px}
+.hl-toc summary{list-style:none;padding:4px 10px 8px;font-size:var(--t-s);font-weight:600;color:var(--ink2);cursor:default}
+.hl-toc summary::-webkit-details-marker{display:none}
+.hl-toc ol{list-style:none;margin:0;padding:0}
+.hl-toc ol ol{padding-left:12px}
+.hl-toc a{display:block;padding:6px 10px;border-radius:var(--r-sm);color:var(--ink2);font-size:var(--t-s);text-decoration:none;line-height:1.35}
+.hl-toc a.l0{color:var(--ink);font-weight:600}
+.hl-toc a:hover{background:var(--hover);color:var(--ink)}
+.hl-toc a.on{background:var(--tag-bg);color:var(--tag-ink)}
+.hl-main{min-width:0;max-width:820px;display:flex;flex-direction:column;gap:12px}
+.hl-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.hl-top h1{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.hl-s{scroll-margin-top:16px}
+.hl-s.l0{padding:24px 28px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);display:flex;flex-direction:column;gap:12px}
+.hl-s.l1{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--line)}
+.hl-s h2{font-size:var(--t-xl);font-weight:700}
+.hl-s h3{font-size:var(--t-l);font-weight:700}
+.hl-s h2:focus,.hl-s h3:focus{outline:none}
+.hl-s h2:focus-visible,.hl-s h3:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+.hl-a{margin-left:8px;color:var(--ink3);text-decoration:none;font-weight:400;opacity:0}
+.hl-s h2:hover .hl-a,.hl-s h3:hover .hl-a,.hl-a:focus-visible{opacity:1}
+.hl-s p,.hl-s li,.hl-s dd{font-size:var(--t-m);line-height:1.7;color:var(--ink)}
+.hl-s ul,.hl-s ol{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:4px}
+.hl-note,.hl-warn{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:10px;background:var(--chip)}
+.hl-note .ic,.hl-warn .ic{flex:none;width:18px;height:18px;margin-top:3px;color:var(--ink2)}
+.hl-warn{background:var(--warn-bg)}
+.hl-warn .ic{color:var(--warn-ink)}
+.hl-warn p{color:var(--warn-ink)}
+.hl-term{margin:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.hl-term>div{display:grid;grid-template-columns:minmax(120px,30%) minmax(0,1fr);gap:16px;padding:10px 14px;border-bottom:1px solid var(--line)}
+.hl-term>div:last-child{border-bottom:0}
+.hl-term dt{font-size:var(--t-m);font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.hl-term dd{margin:0}
+.hl-see a{color:var(--accent);font-weight:600;text-decoration:none}
+.hl-see a:hover{text-decoration:underline}
+@media (max-width:1199.98px){
+  .hl{grid-template-columns:minmax(0,1fr);gap:16px;padding-top:16px}
+  .hl-side{position:static;max-height:none}
+  .hl-toc{max-height:60vh}
+  .hl-toc summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:32px}
+  .hl-toc summary::after{content:"▾";color:var(--ink3)}
+  .hl-toc details[open] summary::after{content:"▴"}
+  .hl-main{max-width:none}
+}
+@media (max-width:599.98px){
+  .hl-s.l0{padding:18px 16px}
+  .hl-top h1{font-size:22px}
+  .hl-term>div{grid-template-columns:minmax(0,1fr);gap:2px}
+}
+.hl-fig{margin:6px 0;display:flex;flex-direction:column;gap:8px}
+.hl-fig img{display:block;height:auto;border:1px solid var(--line);border-radius:10px;background:#fff}
+[data-theme="dark"] .hl-fig img{border-color:var(--line);box-shadow:0 0 0 4px var(--chip);filter:brightness(.94)}
+.hl-fig figcaption{font-size:var(--t-s);color:var(--ink2);line-height:1.5}

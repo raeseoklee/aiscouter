@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Starts aiscouter-front when you log in, which is also when Docker Desktop starts.
+     Replace HOME_DIR with your home directory (launchd knows no variables). docs/front.md has the commands. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>aiscouter-front</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>HOME_DIR/.aiscouter/aiscouter-front</string>
+        <string>--listen</string>
+        <string>0.0.0.0:8080</string>
+        <string>--hub</string>
+        <string>127.0.0.1:18080</string>
+        <string>--secret-file</string>
+        <string>HOME_DIR/.aiscouter/front-secret</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>StandardErrorPath</key>
+    <string>HOME_DIR/Library/Logs/aiscouter-front.log</string>
+    <!-- Two for each connection; the usual limit of 256 is too low. -->
+    <key>SoftResourceLimits</key>
+    <dict>
+        <key>NumberOfFiles</key>
+        <integer>4096</integer>
+    </dict>
+</dict>
+</plist>

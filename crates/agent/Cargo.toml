@@ -1,0 +1,24 @@
+[package]
+name = "aiscouter-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "aiscouter-agent"
+path = "src/main.rs"
+
+[features]
+# End-to-end tests only: talk to a local fake vendor named by
+# AISCOUTER_FAKE_VENDOR instead of the real services. Never in an image.
+fake-vendor = []
+
+[dependencies]
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = "1.0.157"
+aiscouter-core = { version = "0.1.0", path = "../core" }
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

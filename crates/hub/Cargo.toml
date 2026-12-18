@@ -1,0 +1,45 @@
+[package]
+name = "aiscouter-hub"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "aiscouter_hub"
+path = "src/lib.rs"
+
+[[bin]]
+name = "aiscouter-hub"
+path = "src/main.rs"
+
+[[bin]]
+name = "aiscouter-tools"
+path = "src/bin/tools.rs"
+
+[dependencies]
+aead-stream = { version = "0.6.0", features = ["alloc"] }
+argon2 = { version = "0.6.0", default-features = false, features = ["alloc", "zeroize"] }
+axum = "0.8.9"
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc", "zeroize"] }
+http-body = "1"
+hyper = { version = "1.13", features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", features = ["server-graceful", "tokio"] }
+tower-service = "0.3"
+rusqlite = { version = "0.44.0", features = ["backup", "bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+aiscouter-core = { version = "0.1.0", path = "../core" }
+time = { version = "0.3.55", features = ["formatting", "parsing"] }
+sha2 = { version = "0.11.3", default-features = false }
+zeroize = "1.9"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "net", "time", "signal", "sync", "io-util"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "1.0.12"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+rcgen = { version = "0.14.12", default-features = false, features = ["ring", "pem"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }

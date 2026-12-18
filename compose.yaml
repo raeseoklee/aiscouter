@@ -1,0 +1,138 @@
+# Keeps the compose project name (and so the volume names such as
+# subwatch_hub-data) from before the rename, so existing logins and history
+# stay attached. Do not change it on a live deployment.
+name: subwatch
+
+# Start:   docker compose up -d --build --remove-orphans   (copy .env.example to .env first)
+#          With the prebuilt images instead of building: compose.release.yaml.
+# Backup:  docker compose run --rm tools export  (see docs/migration.md)
+#
+# Variables: AISCOUTER_* is canonical; an older .env with only SUBWATCH_* names
+# works too (nested defaults below). Compose cannot fail only when BOTH are
+# unset, so a missing token is reported by the programs themselves: hub and
+# worker exit at start with "AISCOUTER_TOKEN is required".
+
+services:
+  # Web page, API and history. Never touches a credential.
+  hub:
+    build:
+      context: .
+      dockerfile: Dockerfile.hub
+    # Built here as aiscouter-hub:local. For the prebuilt image from the
+    # release, see compose.release.yaml.
+    image: ${AISCOUTER_HUB_IMAGE:-aiscouter-hub:local}
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "${AISCOUTER_BIND:-${SUBWATCH_BIND:-127.0.0.1}}:${AISCOUTER_PORT:-${SUBWATCH_PORT:-8080}}:8080"
+    environment:
+      AISCOUTER_TOKEN: ${AISCOUTER_TOKEN:-${SUBWATCH_TOKEN:-}}
+      AISCOUTER_ADMIN_TOKEN: ${AISCOUTER_ADMIN_TOKEN:-${SUBWATCH_ADMIN_TOKEN:-}}
+      AISCOUTER_VIEW_PASSWORD: ${AISCOUTER_VIEW_PASSWORD:-${SUBWATCH_VIEW_PASSWORD:-}}
+      AISCOUTER_LOGIN_PASSWORD: ${AISCOUTER_LOGIN_PASSWORD:-${SUBWATCH_LOGIN_PASSWORD:-}}
+      AISCOUTER_GATEWAY_TOKEN: ${AISCOUTER_GATEWAY_TOKEN:-${SUBWATCH_GATEWAY_TOKEN:-}}
+      AISCOUTER_WEB_LOGIN: ${AISCOUTER_WEB_LOGIN:-${SUBWATCH_WEB_LOGIN:-}}
+      AISCOUTER_LOGIN_MAX_SESSIONS: ${AISCOUTER_LOGIN_MAX_SESSIONS:-${SUBWATCH_LOGIN_MAX_SESSIONS:-4}}
+      AISCOUTER_LOGIN_UNLOCK_SECS: ${AISCOUTER_LOGIN_UNLOCK_SECS:-${SUBWATCH_LOGIN_UNLOCK_SECS:-600}}
+      AISCOUTER_UTC_OFFSET_MIN: ${AISCOUTER_UTC_OFFSET_MIN:-${SUBWATCH_UTC_OFFSET_MIN:-540}}
+      AISCOUTER_RETENTION_DAYS: ${AISCOUTER_RETENTION_DAYS:-${SUBWATCH_RETENTION_DAYS:-120}}
+      AISCOUTER_STALE_SECS: ${AISCOUTER_STALE_SECS:-${SUBWATCH_STALE_SECS:-900}}
+      AISCOUTER_MAX_ACCOUNTS: ${AISCOUTER_MAX_ACCOUNTS:-${SUBWATCH_MAX_ACCOUNTS:-500}}
+      AISCOUTER_OPEN_INGEST: ${AISCOUTER_OPEN_INGEST:-}
+      # Optional: address, proxy and HTTPS (docs/configuration.md, "Address and HTTPS").
+      AISCOUTER_PUBLIC_URL: ${AISCOUTER_PUBLIC_URL:-}
+      AISCOUTER_TRUSTED_PROXIES: ${AISCOUTER_TRUSTED_PROXIES:-}
+      AISCOUTER_TLS_CERT: ${AISCOUTER_TLS_CERT:-}
+      AISCOUTER_TLS_KEY: ${AISCOUTER_TLS_KEY:-}
+      AISCOUTER_CA_FILE: ${AISCOUTER_CA_FILE:-}
+      # Only with aiscouter-front on the host (Docker Desktop, docs/front.md).
+      AISCOUTER_FRONT_SECRET: ${AISCOUTER_FRONT_SECRET:-}
+    volumes:
+      - hub-data:/data
+      # For AISCOUTER_TLS_* and AISCOUTER_CA_FILE: the folder with the files,
+      # readable for uid 65534. Mount the folder, not single files, so that a
+      # renewed certificate is seen.
+      # - ./certs:/certs:ro
+
+  # One collector process per account plus the login gateway, all started by
+  # the supervisor. The only service that can reach the saved logins.
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    image: ${AISCOUTER_WORKER_IMAGE:-aiscouter-worker:local}
+    restart: unless-stopped
+    # The supervisor itself is PID 1 and reaps. Docker's init would be one more
+    # process that keeps both tokens in an environment the login CLIs can read.
+    init: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Each login gets a private HOME under /tmp and a private config dir under
+    # /work (CODEX_HOME must not be under the system temp dir, or Codex cannot
+    # create its helper binaries). Exec is left allowed on both: the CLIs could
+    # not be run to check that they work with noexec.
+    tmpfs:
+      - /tmp:size=256m
+      - /work:size=256m,uid=65534,gid=65534,mode=0700
+    # Room for 4 logins at a time next to 60 accounts. If it ever runs short
+    # the kernel ends a login CLI first (oom_score_adj), never the supervisor.
+    mem_limit: 2560m
+    pids_limit: 1024
+    # SIGTERM lets a token refresh finish and cleans up running logins.
+    stop_grace_period: 30s
+    depends_on: [hub]
+    environment:
+      AISCOUTER_HUB_URL: http://hub:8080
+      # The supervisor hands each child only the token it needs, over a pipe.
+      AISCOUTER_TOKEN: ${AISCOUTER_TOKEN:-${SUBWATCH_TOKEN:-}}
+      AISCOUTER_GATEWAY_TOKEN: ${AISCOUTER_GATEWAY_TOKEN:-${SUBWATCH_GATEWAY_TOKEN:-}}
+      AISCOUTER_WEB_LOGIN: ${AISCOUTER_WEB_LOGIN:-${SUBWATCH_WEB_LOGIN:-}}
+      AISCOUTER_INTERVAL_SECS: ${AISCOUTER_INTERVAL_SECS:-${SUBWATCH_INTERVAL_SECS:-300}}
+      AISCOUTER_LOGIN_TIMEOUT_SECS: ${AISCOUTER_LOGIN_TIMEOUT_SECS:-${SUBWATCH_LOGIN_TIMEOUT_SECS:-900}}
+      AISCOUTER_LOGIN_MAX_SESSIONS: ${AISCOUTER_LOGIN_MAX_SESSIONS:-${SUBWATCH_LOGIN_MAX_SESSIONS:-4}}
+    volumes:
+      - accounts:/accounts
+
+  # One-off commands only: export, import, reset-link, reset-ranges and so on
+  # (docs/migration.md, docs/configuration.md).
+  # Not started by `up`. It has no network. It starts as root to write into
+  # the backup folder of the host and does everything else as uid 65534.
+  tools:
+    profiles: ["tools"]
+    image: ${AISCOUTER_WORKER_IMAGE:-aiscouter-worker:local}
+    pull_policy: never
+    entrypoint: ["aiscouter-tools"]
+    command: ["help"]
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE, CHOWN, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    environment:
+      # Non-secret settings, noted in a backup for the new machine.
+      AISCOUTER_BIND: ${AISCOUTER_BIND:-${SUBWATCH_BIND:-}}
+      AISCOUTER_PORT: ${AISCOUTER_PORT:-${SUBWATCH_PORT:-}}
+      AISCOUTER_UTC_OFFSET_MIN: ${AISCOUTER_UTC_OFFSET_MIN:-${SUBWATCH_UTC_OFFSET_MIN:-}}
+      AISCOUTER_RETENTION_DAYS: ${AISCOUTER_RETENTION_DAYS:-${SUBWATCH_RETENTION_DAYS:-}}
+      AISCOUTER_STALE_SECS: ${AISCOUTER_STALE_SECS:-${SUBWATCH_STALE_SECS:-}}
+      AISCOUTER_INTERVAL_SECS: ${AISCOUTER_INTERVAL_SECS:-${SUBWATCH_INTERVAL_SECS:-}}
+      AISCOUTER_LOGIN_MAX_SESSIONS: ${AISCOUTER_LOGIN_MAX_SESSIONS:-${SUBWATCH_LOGIN_MAX_SESSIONS:-}}
+      AISCOUTER_LOGIN_UNLOCK_SECS: ${AISCOUTER_LOGIN_UNLOCK_SECS:-${SUBWATCH_LOGIN_UNLOCK_SECS:-}}
+      AISCOUTER_LOGIN_TIMEOUT_SECS: ${AISCOUTER_LOGIN_TIMEOUT_SECS:-${SUBWATCH_LOGIN_TIMEOUT_SECS:-}}
+      # Only passed on when set in the calling shell; never put it in .env.
+      AISCOUTER_BACKUP_PASSPHRASE:
+      AISCOUTER_BACKUP_PASSPHRASE_FILE:
+    volumes:
+      - hub-data:/data
+      - accounts:/accounts
+      - ./backup:/backup
+
+volumes:
+  hub-data:
+  accounts:

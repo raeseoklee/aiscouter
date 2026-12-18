@@ -1,0 +1,13 @@
+target
+data
+backup
+.git
+.env
+.env.*
+accounts.txt
+compose.accounts.yaml
+.omc
+*.md
+*.aisb
+.DS_Store
+**/.DS_Store

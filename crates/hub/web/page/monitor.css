@@ -1,0 +1,153 @@
+/* ========================================================================== 11. MONITOR MODE (design: Main-Monitor)
+   Every length is a design pixel (1920 x 1080) times --u, which the script sets from the viewport and the number of
+   accounts; --c is the column count. Colours: the tokens of base.css only (both themes). */
+.board{--u:1;--c:7;position:fixed;inset:0;overflow:hidden;background:var(--page);color:var(--ink);line-height:1.25;user-select:none}
+.board.idle{cursor:none}
+.board-on{overflow:hidden}
+.bd-in{position:absolute;inset:0;display:flex;flex-direction:column;gap:calc(var(--u)*18px);padding:calc(var(--u)*28px) calc(var(--u)*32px);overflow:hidden}
+.board .num,.bd-ck .v,.bd-c .v,.mt-p,.mt-r,.mt-5 .v,.mw-c,.mw-o{font-variant-numeric:tabular-nums}
+
+/* head: logo, "모니터 · 계정 N개 한눈에 보기", legend, clock */
+.bd-h{flex:none;display:flex;align-items:center;gap:calc(var(--u)*24px);height:calc(var(--u)*48px);min-width:0;white-space:nowrap}
+.bd-lg{display:flex;align-items:center;gap:calc(var(--u)*12px) calc(var(--u)*16px);min-width:0;--brand-h:calc(var(--u)*32px)}
+.bd-ttl{font-size:calc(var(--u)*18px);color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
+.bd-lg .brand{margin-right:calc(var(--u)*12px)}
+.bd-fl,.bd-pg{display:inline-flex;align-items:center;gap:calc(var(--u)*6px);height:calc(var(--u)*30px);padding:0 calc(var(--u)*12px);border-radius:999px;background:var(--chip);font-size:calc(var(--u)*15px);font-weight:600;color:var(--ink)}
+.bd-fl .pv{width:calc(var(--u)*16px);height:calc(var(--u)*16px)}
+.bd-pg{font-weight:500;color:var(--ink2)}
+.bd-h .sp{flex:1;min-width:0}
+.bd-leg{display:inline-flex;align-items:center;gap:calc(var(--u)*18px);font-size:calc(var(--u)*15px);color:var(--ink2)}
+.bd-leg>span{display:inline-flex;align-items:center;gap:calc(var(--u)*8px)}
+.bd-leg i{display:block;width:calc(var(--u)*16px);height:calc(var(--u)*16px);flex:none}
+.bd-leg .k-me{border:calc(var(--u)*3px) solid var(--accent);border-radius:calc(var(--u)*4px)}
+.bd-leg .k-ot{border-radius:50%;background:var(--av1)}
+.bd-leg .k-nr{height:calc(var(--u)*6px);border-radius:calc(var(--u)*3px);background:var(--warn)}
+.bd-ck{display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*2px)}
+.bd-ck .v{font-size:calc(var(--u)*34px);font-weight:700;line-height:1}
+.bd-ck .k{font-size:calc(var(--u)*13px);color:var(--ink2)}
+/* narrow screens: the legend goes first, then the title */
+.bd-h.n1 .bd-leg,.bd-h.n2 .bd-ttl{display:none}
+
+/* summary: four cells */
+.bd-sum{flex:none;display:flex;gap:calc(var(--u)*14px);height:calc(var(--u)*68px)}
+.bd-c{flex:1;min-width:0;display:flex;align-items:baseline;gap:calc(var(--u)*12px);padding:calc(var(--u)*14px) calc(var(--u)*20px);border:1px solid var(--line);border-radius:calc(var(--u)*12px);background:var(--surface);white-space:nowrap;overflow:hidden}
+.bd-c .k{flex:none;font-size:calc(var(--u)*16px);color:var(--ink2)}
+.bd-c .v{flex:none;font-size:calc(var(--u)*32px);font-weight:700;line-height:1.2;color:var(--ink)}
+.bd-c .s{min-width:0;font-size:calc(var(--u)*15px);color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
+.bd-c.c-open .v{color:var(--accent)}
+.bd-c.c-fix.bad .v,.bd-c.c-fix .s{color:var(--danger)}
+.bd-sum.n1 .s{display:none}
+.bd-sum.n2 .bd-c{gap:calc(var(--u)*8px);padding:calc(var(--u)*14px) calc(var(--u)*12px)} .bd-sum.n2 .k{font-size:calc(var(--u)*13px)} .bd-sum.n2 .v{font-size:calc(var(--u)*24px)}
+
+.bd-band{flex:none;display:flex;align-items:center;height:calc(var(--u)*40px);padding:0 calc(var(--u)*18px);border:1px solid var(--danger-line);border-radius:calc(var(--u)*10px);background:var(--danger-bg);color:var(--danger);font-size:calc(var(--u)*16px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-g{flex:1;min-height:0;display:flex;flex-direction:column;gap:calc(var(--u)*18px)}
+.bd-none{margin:auto;font-size:calc(var(--u)*22px);font-weight:600;color:var(--ink2)}
+
+/* sections: "지금 사용 가능 13 · 주간 여유가 많은 순" over a grid of --c columns */
+.bd-s{display:flex;flex-direction:column;gap:calc(var(--u)*10px)}
+.bd-s h2{height:calc(var(--u)*24px);font-size:calc(var(--u)*18px);line-height:calc(var(--u)*24px);font-weight:700;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bd-s h2 span{font-weight:400}
+.bd-t{display:grid;grid-template-columns:repeat(var(--c),minmax(0,1fr));gap:calc(var(--u)*12px)}
+
+/* a usable account: 238 design px */
+.bd-ta,.bd-tw{position:relative;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);background:var(--surface);overflow:hidden;white-space:nowrap}
+.bd-ta{height:calc(var(--u)*238px);gap:calc(var(--u)*10px);padding:calc(var(--u)*16px) calc(var(--u)*18px);border-radius:calc(var(--u)*14px)}
+/* in use by me: 2 px accent border, my-row background (the padding keeps the content in place) */
+.bd-ta.me,.bd-tw.me{border:2px solid var(--accent);background:var(--myrow)}
+.bd-ta.me{padding:calc(var(--u)*16px - 1px) calc(var(--u)*18px - 1px)}
+.mt-h{display:flex;flex-direction:column;gap:calc(var(--u)*3px);min-width:0}
+.mt-n{font-size:calc(var(--u)*20px);font-weight:700;line-height:1.2;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.mt-n.own-n,.mw-n .own-n{color:var(--accent)}
+.mt-s{display:flex;align-items:center;gap:calc(var(--u)*6px);min-width:0;font-size:calc(var(--u)*13px);color:var(--ink2)}
+.mt-s .pv,.mw-n .pv{width:calc(var(--u)*15px);height:calc(var(--u)*15px);flex:none}
+.mt-s .pn{flex:none}
+.mt-o{min-width:0;font-size:calc(var(--u)*12px);overflow:hidden;text-overflow:ellipsis}
+.mt-v{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--u)*8px)}
+.mt-p{font-size:calc(var(--u)*38px);font-weight:700;line-height:1;color:var(--accent)}
+.mt-k{font-size:calc(var(--u)*13px);color:var(--ink2)}
+.bd-ta.near .mt-p{color:var(--warn)}
+.mt-b,.bd-b5{display:block;flex:none;overflow:hidden;background:var(--hair)}
+.mt-b{height:calc(var(--u)*8px);border-radius:calc(var(--u)*4px)}
+.mt-b i,.bd-b5 i{display:block;height:100%;background:var(--accent);border-radius:inherit}
+.mt-b.near i{background:var(--warn)}
+.mt-r{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--u)*8px);font-size:calc(var(--u)*13px);color:var(--ink2)}
+.mt-r .at{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.mt-r b{font-weight:700;color:var(--ink)}
+.mt-r .left{flex:none}
+.mt-5{display:flex;align-items:center;gap:calc(var(--u)*8px);font-size:calc(var(--u)*12px);color:var(--ink2)}
+.mt-5 .k{flex:none;min-width:calc(var(--u)*32px)}
+.bd-b5{flex:1;min-width:calc(var(--u)*12px);height:calc(var(--u)*3px);border-radius:calc(var(--u)*2px)}
+.bd-b5 i{background:var(--bar5)}
+.bd-b5.near i{background:var(--bar5-near)}
+.mt-5 .v{flex:none}
+.mt-u{margin-top:auto;display:flex;align-items:center;min-width:0;min-height:calc(var(--u)*26px)}
+.mt-e{font-size:calc(var(--u)*14px);color:var(--ink2)}
+/* the in-use chips of people.js (useEl), at the wall's scale */
+.board .uses{display:flex;flex-wrap:nowrap;gap:calc(var(--u)*6px);min-width:0;max-width:100%}
+.board .uchip{height:calc(var(--u)*26px);gap:calc(var(--u)*6px);padding:0 calc(var(--u)*10px) 0 calc(var(--u)*3px);font-size:calc(var(--u)*14px);min-width:0}
+.board .uchip .av{width:calc(var(--u)*18px);height:calc(var(--u)*18px);font-size:calc(var(--u)*10px);border-width:calc(var(--u)*1.5px)}
+.board .uchip .av+.av{margin-left:calc(var(--u)*-7px)}
+.board .uchip .auto{font-size:calc(var(--u)*11px);line-height:calc(var(--u)*15px);padding:0 calc(var(--u)*5px)}
+.board .uchip.mine{flex:none}
+
+/* waiting for the reset, and the accounts that need a look: 118 design px */
+.bd-tw{height:calc(var(--u)*118px);gap:calc(var(--u)*6px);padding:calc(var(--u)*12px) calc(var(--u)*16px);border-radius:calc(var(--u)*12px);background:var(--head)}
+.bd-tw.me{padding:calc(var(--u)*12px - 1px) calc(var(--u)*16px - 1px)}
+.mw-h{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*8px);min-width:0}
+.mw-n{display:flex;align-items:center;gap:calc(var(--u)*6px);min-width:0;font-size:calc(var(--u)*16px);font-weight:600;color:var(--ink)}
+.mw-n .l{overflow:hidden;text-overflow:ellipsis}
+.mw-t{flex:none;font-size:calc(var(--u)*12px);color:var(--ink2)}
+.mw-c{flex:none;font-size:calc(var(--u)*26px);font-weight:700;line-height:1.2;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
+.mw-c.q{font-size:calc(var(--u)*18px);line-height:calc(var(--u)*29px);color:var(--ink2)}
+.mw-o{display:flex;align-items:center;gap:calc(var(--u)*8px);min-width:0;font-size:calc(var(--u)*13px);color:var(--ink2);overflow:hidden}
+.mw-o .uses{margin-left:auto;min-width:0;overflow:hidden}
+.mw-o .uchip{flex:0 1 auto}
+.mw-o .uchip.mine>span:not(.av){display:none} .mw-o .uchip.mine{padding-right:calc(var(--u)*3px)}
+.mw-o .uchip{height:calc(var(--u)*22px);font-size:calc(var(--u)*12px)}
+.bd-tx .mw-c{display:flex;align-items:center;gap:calc(var(--u)*6px);font-size:calc(var(--u)*20px);line-height:calc(var(--u)*29px);color:var(--ink2)}
+.bd-tx.bad{border-color:var(--danger-line);background:var(--danger-bg)}
+.bd-tx.bad .mw-c{color:var(--danger)}
+.bd-tx .mw-c .ic{width:calc(var(--u)*20px);height:calc(var(--u)*20px)}
+.bd-tx .mw-o{display:block;text-overflow:ellipsis}
+
+/* a tile a signed-in person can act on: the whole tile is one button that opens its detail */
+.bd-open{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer}
+.bd-open:focus-visible{outline:calc(var(--u)*3px) solid var(--accent);outline-offset:calc(var(--u)*-3px)}
+.bd-ta.can:hover,.bd-tw.can:hover{border-color:var(--edge)}
+.bd-ta.me.can:hover,.bd-tw.me.can:hover{border-color:var(--accent)}
+/* the direct in-use controls: in the in-use row, so the tile keeps its height (a button taller than the row reaches
+   into the padding); above the tile button. A touch screen shows none: a tap asks first (boardAsk) */
+.bd-act{position:relative;z-index:1;flex:none;display:inline-flex;gap:calc(var(--u)*6px);margin-left:auto;padding-left:calc(var(--u)*8px);opacity:0;pointer-events:none;transition:opacity .12s}
+/* calm and small on the wall: an outline button about 28 px high; the hit area reaches 36 px through ::after */
+.bd-act .btn{position:relative;height:max(28px,calc(var(--u)*28px));min-width:0;margin:calc(var(--u)*13px - max(14px,calc(var(--u)*14px))) 0;padding:0 max(10px,calc(var(--u)*10px));border-radius:max(7px,calc(var(--u)*7px));background:var(--surface);color:var(--ink);font-size:max(12.5px,calc(var(--u)*13px));font-weight:500;box-shadow:none}
+.bd-act .btn::after{content:"";position:absolute;inset:-4px -2px}
+.mw-o .bd-act .btn{margin:calc(var(--u)*8px - max(14px,calc(var(--u)*14px))) 0}
+.bd-ta .uses,.mw-o .uses{flex:0 1 auto;overflow:hidden}
+/* shown on hover (mouse) and on keyboard focus */
+@media (hover:hover) and (pointer:fine){ .bd-ta:hover .bd-act,.bd-tw:hover .bd-act{opacity:1;pointer-events:auto} .bd-ta:hover .mt-u:has(.bd-act.mine) .uchip.mine>span:not(.av){display:none} }
+.bd-act:focus-within{opacity:1;pointer-events:auto}
+.bd-ta:focus-within .mt-u:has(.bd-act.mine) .uchip.mine>span:not(.av){display:none}
+@media (pointer:coarse){.bd-act{display:none!important}}
+/* the question a tap on a touch screen asks */
+.bd-ask{width:min(420px,100%)}
+.bd-ask .dlg-h h2{font-size:18px;line-height:1.4;overflow-wrap:anywhere}
+.bd-ask .dlg-h p{margin-top:6px;color:var(--ink2)}
+.bd-ask .bd-aa{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.bd-ask .bd-aa .btn{height:44px;min-width:88px;padding:0 18px;font-size:15px}
+.bd-ask .bd-more{margin-right:auto;align-self:center;padding:10px 4px;border:0;background:none;color:var(--ink2);font-size:14px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.bd-dlg .dlg-h h2 .pv{width:22px;height:22px}
+.bd-du{display:flex;align-items:center;min-height:32px}
+.bd-du .uses{display:flex;flex-wrap:wrap;gap:8px}
+.bd-da{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+/* the controls that appear on mouse movement */
+.bd-ctl{position:absolute;right:calc(var(--u)*24px);bottom:calc(var(--u)*20px);display:flex;align-items:center;gap:10px;transition:opacity .15s}
+.bd-ctl .btn{height:max(44px,calc(var(--u)*44px));padding:0 max(16px,calc(var(--u)*16px));font-size:max(15px,calc(var(--u)*15px));font-weight:600;box-shadow:0 4px 18px rgba(16,24,40,.18)}
+.bd-ctl .btn .ic,.bd-ctl .btn .pv{width:max(18px,calc(var(--u)*18px));height:max(18px,calc(var(--u)*18px))}
+.bd-ctl .bd-seg{display:flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:calc(var(--r-btn) + 3px);background:var(--seg);box-shadow:0 4px 18px rgba(16,24,40,.18)}
+.bd-ctl .bd-seg .btn{border-color:transparent;background:none;box-shadow:none;color:var(--ink2);font-weight:500}
+.bd-ctl .bd-seg .btn[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--ink);font-weight:600}
+.bd-ctl .bd-here{display:flex;align-items:center;gap:8px;padding-left:14px;border:1px solid var(--line);border-radius:var(--r-btn);background:var(--surface);box-shadow:0 4px 18px rgba(16,24,40,.18)}
+.bd-ctl .bd-here small{font-size:max(14px,calc(var(--u)*14px));color:var(--ink2);white-space:nowrap}
+.bd-ctl .bd-here .btn{box-shadow:none;border-color:transparent}
+.board.idle .bd-ctl{opacity:0;pointer-events:none}

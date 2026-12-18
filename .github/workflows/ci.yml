@@ -1,0 +1,48 @@
+# Checks every push to main and every pull request: lints and the full test
+# suite. The hook script tests run under sh, dash and pwsh (pwsh comes with
+# the runner, dash is installed here; the tests skip a shell that is missing).
+# Tests must not run as root: some check that read-only folders are refused.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Shells for the hook script tests
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends dash
+          sh --version 2>/dev/null || true
+          command -v dash pwsh curl
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        # Some tests open hundreds of connections at once: lift the soft limit
+        # on open files to the hard one (the default soft limit can be 1024).
+        run: |
+          ulimit -n "$(ulimit -Hn)"
+          cargo test --workspace --locked

@@ -1,0 +1,12 @@
+{
+  "name": "aiscouter",
+  "description": "aiscouter: shows which account Claude Code uses on a self-hosted aiscouter hub, and asks the hub about usage limits through MCP",
+  "owner": { "name": "Raeseok Lee" },
+  "plugins": [
+    {
+      "name": "aiscouter",
+      "source": "./integrations/claude-code-plugin",
+      "description": "Automatic in-use marks and the MCP tools of a self-hosted aiscouter hub"
+    }
+  ]
+}

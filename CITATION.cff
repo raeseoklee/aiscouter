@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use or refer to aiscouter, please cite it as below."
+title: aiscouter
+type: software
+authors:
+  - family-names: Lee
+    given-names: Raeseok
+repository-code: "https://github.com/raeseoklee/aiscouter"
+license: MIT
+abstract: >-
+  aiscouter is a self-hosted dashboard for people and teams who use
+  Claude Code and Codex: it shows the usage limits (5-hour and weekly
+  rate limits), reset times and in-use marks of many Claude and
+  ChatGPT/Codex subscription accounts on one page.
+keywords:
+  - usage limits
+  - rate limits
+  - reset time
+  - team accounts
+  - team
+  - self-hosted
+  - dashboard
+  - Claude
+  - Claude Code
+  - ChatGPT
+  - Codex
+  - MCP

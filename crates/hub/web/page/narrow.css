@@ -1,0 +1,164 @@
+
+/* ========================================================================== 11. SMALL SCREENS
+   The approved mockup: 600-1199 px ("t") and below 600 px ("m"). 1200 px and up keeps the design as it is. */
+.fsb,.hupd,.k2,.wk-tg{display:none}
+.mbs{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+.mbs.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border:0;background:none;overflow:visible}
+.mbs.two>.mb{border:1px solid var(--line);border-radius:var(--r-card)}
+.mbs.two>.det{grid-column:1/-1;border:1px solid var(--line);border-radius:var(--r-card)}
+.mb{display:flex;flex-direction:column;gap:8px;padding:14px 16px;background:var(--surface);border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
+.mbs>.mb:last-child{border-bottom:0}
+.mb.me{background:var(--myrow)}
+.mb-h{display:flex;align-items:flex-start;gap:12px}
+.mb-a{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mb-n{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.mb-n .nm-b{white-space:normal;overflow-wrap:anywhere;font-size:var(--t-l);font-weight:600;line-height:1.3}
+.mb .pv-l{font-size:var(--t-s);color:var(--ink2)}
+.mb .pv-l .pv{width:14px;height:14px}
+.mb-p{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.mb-p .pct{width:auto;font-size:22px;font-weight:700;line-height:1.1;color:var(--accent)}
+.mb-p .pct.near{color:var(--warn)} .mb-p .pct.full,.mb-p .pct.old{color:var(--ink2)}
+.mb-p .k{font-size:var(--t-xs);color:var(--ink3)}
+.mb>.gauge{flex:none}
+.mb-r{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.mb-r .when{flex:0 1 auto;font-size:var(--t-s);color:var(--ink2)}
+.mb-5{flex:none;display:inline-flex;align-items:center;gap:6px;font-size:var(--t-s);color:var(--ink2);white-space:nowrap}
+.mb-5 .gauge{width:28px;flex:none;min-width:0}
+.mb-u{display:flex;justify-content:flex-end;min-width:0}
+.mb-u>*{max-width:100%}
+.mb-u .ucell{justify-content:space-between;width:100%}
+.mb-u .ucell.stack{align-items:stretch}
+.mb-u .ucell.stack>.ubtn{justify-content:flex-end}
+.mb-u .ucell.stack>.uses{justify-content:flex-start}
+.mb-u .ucell>.btn:only-child{margin-left:auto}
+.mb-u .own-acct{width:100%}
+.mb-u .uw{width:100%;justify-content:space-between}
+
+/* one-line rows: waiting (with the bell) and the accounts that need a look */
+.wls{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);overflow:hidden}
+.wl{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-bottom:1px solid var(--line);cursor:pointer;min-width:0}
+.wls>.wl:last-child,.wls>.det:last-child{border-bottom:0}
+.wls>.det{border-bottom:1px solid var(--line)}
+.wl.me{background:var(--myrow)}
+.wl>.pv{width:18px;height:18px;flex:none}
+.wl-a{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wl-a .nm-b{font-size:var(--t-m);font-weight:600;white-space:normal;overflow-wrap:anywhere}
+.wl-s{font-size:var(--t-xs);color:var(--ink3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wl-u{flex:0 1 auto;min-width:0;overflow:hidden}
+.wl-u .uses{display:flex;gap:4px;flex-wrap:nowrap}
+.wl-t{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right}
+.wl-t .cd{font-size:var(--t-l);font-weight:700;font-variant-numeric:tabular-nums;color:var(--ink)}
+.wl-t .when{font-size:var(--t-xs)}
+.wl .btn.ico{flex:none;width:36px;height:36px;padding:0;border-radius:var(--r-sm)}
+.wl .btn.ico .ic{width:18px;height:18px}
+.wl .btn.ico.on{background:var(--tag-bg);border-color:var(--accent);color:var(--accent)}
+.wl.fl .wl-s{white-space:normal}
+.wl.fl.bad .wl-s{color:var(--danger)}
+.wl-x{flex:none}
+.wl-x .btn{height:36px}
+
+/* the four-column table (600-1199 px) */
+table.acc.tab{min-width:0;table-layout:fixed}
+.acc.tab .h-0{width:30%} .acc.tab .h-1{width:24%} .acc.tab .h-2{width:16%} .acc.tab .h-3{width:30%}
+.acc.tab td{padding:12px}
+.acc.tab th{padding:10px 12px}
+.acc.tab .c-w{vertical-align:middle}
+.acc.tab .c-w .bc{gap:4px}
+.acc.tab .c-w .when{display:none}
+.acc.tab .c-w .bc.f5 .pct{font-size:var(--t-xs);font-weight:500;color:var(--ink2)}
+.acc.tab .c-r{text-align:right}
+.acc.tab .nm-l{flex-wrap:wrap;gap:2px 8px}
+.acc.tab .nm-b{white-space:normal;overflow-wrap:anywhere}
+.acc.tab .f5r{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:var(--t-xs);color:var(--ink3)}
+.acc.tab .f5r>.bc{flex:1}
+.acc.tab .c-r .cd{display:block;font-weight:600;font-variant-numeric:tabular-nums}
+.acc.tab .c-r .when{display:block}
+.acc.tab .c-u .ucell{justify-content:flex-start}
+.acc.tab .c-u .ucell.stack{align-items:flex-start}
+.acc.tab .c-u .uses{justify-content:flex-start}
+
+/* sheets */
+.shback{align-items:flex-end;padding:0}
+.sheet{display:flex;flex-direction:column;width:100%;max-width:640px;max-height:88vh;background:var(--raise);border-radius:16px 16px 0 0;box-shadow:0 -12px 40px rgba(10,18,26,.3);overflow:hidden}
+.sheet .grab{align-self:center;width:40px;height:4px;margin-top:8px;border-radius:2px;background:var(--line)}
+.shh{display:flex;align-items:center;gap:12px;padding:12px 16px 8px 20px}
+.shh h2{flex:1;min-width:0;font-size:var(--t-l);font-weight:700;overflow-wrap:anywhere}
+.shh .btn.icon{width:40px;height:40px;flex:none}
+.shb{display:flex;flex-direction:column;gap:16px;padding:4px 20px 24px;overflow-y:auto;overscroll-behavior:contain}
+.shback.full{align-items:stretch}
+.sheet.full{max-width:none;max-height:none;height:100%;border-radius:0}
+.fsg{display:flex;flex-direction:column;gap:8px}
+.fsg h3{font-size:var(--t-s);font-weight:500;color:var(--ink2)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:36px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:var(--t-s);white-space:nowrap}
+.chip:hover{border-color:var(--edge)}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface);font-weight:600}
+.shbars{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.shu{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.shu .ucell{justify-content:flex-start}
+.shb .det{padding:0;border:0;background:none;grid-template-columns:minmax(0,1fr)}
+.shb>.pv-l{flex-wrap:wrap;font-size:var(--t-s);color:var(--ink2)}
+.sheet-on body{overflow:hidden}
+.fsb{position:relative}
+.fsb .fsn{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:var(--t-xs);font-weight:700}
+
+@media (max-width:1199.98px){
+  /* header: logo, menu, bell, my menu; the monitor, refresh, language and theme live in my menu */
+  #page .top-in:has(.me>.btn) .tic>.btn:not(#btnHelp){display:none}
+  .me .menu .nar{display:block}
+  #page .top .upd{display:none}
+  /* title: the date only; the update time comes down from the header */
+  #hSub{display:none}
+  .hero{align-items:center}
+  .hero>.hero-r{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:var(--t-s);color:var(--ink2)}
+  .hupd{display:inline-flex;align-items:center;gap:6px}
+  .hupd+.hdate::before{content:"· "}
+  .hd-z{display:none}
+  /* four summary cards in one row */
+  .sum{flex-wrap:nowrap;gap:12px}
+  .sc{flex:1 1 0;padding:14px 16px;gap:2px}
+  .sc.oth{display:none}
+  .sc .v{order:-1;font-size:24px}
+  .sc .k{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .k2{display:inline}
+  .sc .s{display:none}
+  /* filters and sort in one button and a sheet */
+  .fsb{display:inline-flex}
+  #scopeSeg,#provSeg,#sortStrip,#count{display:none!important}
+  .bar{flex-wrap:nowrap}
+  .bar .search{flex:1 1 auto;min-width:0}
+  .bar .sp{display:none}
+  #viewSeg [data-f="viewSegmon"]{display:none}
+  /* the side column goes under the list; "곧 열리는 계정" repeats the waiting list */
+  .cols{flex-direction:column;align-items:stretch}
+  .cols>.list,.cols>.side{flex:none;width:100%}
+  .side .soonc{display:none}
+  .wk2{flex-direction:column}
+  .wk2>*{width:100%;flex:none}
+}
+@media (max-width:599.98px){
+  :root{--page-x:16px}
+  #page .top-in:has(.me>.btn) .tnav{order:9;width:100%;overflow-x:auto;padding-top:2px}
+  #hDate{display:none}
+  .hupd+.hdate::before{content:none}
+  .hero{flex-wrap:nowrap;justify-content:space-between}
+  .hero h1{font-size:20px}
+  .sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sc{padding:12px 14px}
+  .sc .v{font-size:22px}
+  .sc .k{font-size:var(--t-xs);white-space:normal}
+  .bar{gap:8px}
+  .search{flex:1 1 auto}
+  #viewSeg,.legend{display:none!important}
+  .side{display:none!important}
+  .wl{gap:10px;padding:10px 12px}
+  .wl-u{display:none}
+  .week{padding:16px}
+  .week:not(.wk-open) .wk2{display:none}
+  .wk-tg{display:inline-flex;align-self:flex-start}
+  .shbars{grid-template-columns:minmax(0,1fr)}
+}
+.shbars .bh{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.shbars .bh .lab{font-size:var(--t-s);color:var(--ink2)}
+.shu .ucell.stack{align-items:flex-start}
+.shu .ucell.stack>.uses{justify-content:flex-start}

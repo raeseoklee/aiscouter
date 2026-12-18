@@ -1,0 +1,205 @@
+/* ========================================================================== 12. PEOPLE: sign-in, own accounts, admin console */
+.own{font-size:var(--t-s);color:var(--ink3);white-space:nowrap}
+.row .acct .own{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.row .acct .plan{flex:none}
+.card .acct .plan,.card .acct .own{display:inline-block;margin-right:9px}
+.det .why.calm{color:var(--ink)}
+.none .btn{margin-top:16px}
+.me .menu{left:auto;right:0;z-index:40}
+.me .menu .id{padding:8px 16px 10px;border-bottom:1px solid var(--hair);margin-bottom:6px;color:var(--ink2);font-size:var(--t-s)}
+.me .menu .id b{display:block;color:var(--ink);font-size:var(--t-m)}
+.me .menu .nar{display:none}
+.preview{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:10px 16px;margin:0 0 10px;border:1px solid var(--use);border-radius:8px;background:var(--surface)}
+.preview>div{flex:1 1 260px}
+input.in,.sel{height:40px;width:100%;padding:0 12px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit}
+.sel{height:36px;width:auto;max-width:100%;padding:0 8px}
+.sel:disabled{opacity:.6}
+.box{padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:var(--sunk);color:var(--ink)}
+.box h3{font-size:var(--t-l);margin-bottom:6px}
+.box ul{margin:0;padding-left:18px} .box li+li{margin-top:4px}
+.ck{display:flex;align-items:center;gap:10px;min-height:34px;cursor:pointer}
+.ck input{width:16px;height:16px;margin:0;flex:none;accent-color:var(--use)}
+.ck .pv{width:18px;height:18px} .ck small{font-size:var(--t-s);color:var(--ink3);margin-left:auto;text-align:right}
+.ck span{min-width:0;overflow-wrap:anywhere}
+.ckrow{display:flex;flex-wrap:wrap;gap:0 24px}
+.linkbox{display:flex;gap:8px;margin-top:8px} .linkbox input{flex:1;min-width:0;font-size:var(--t-m)} .linkbox .btn{min-height:40px}
+/* sign-in and invite */
+.auth{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:12vh 20px 60px}
+.auth .brand{--brand-h:28px;margin-bottom:28px}
+.auth form,.auth .pane{width:min(400px,100%)}
+.auth h1{font-size:var(--t-xl);font-weight:600}
+.auth p{color:var(--ink2);margin-top:6px}
+.auth .fld{margin:18px 0 6px}
+.auth .rule{margin:6px 0 0;font-size:var(--t-s);color:var(--ink2)}
+.auth .rule.ok::after{content:" ✓";color:var(--use);font-weight:600}
+.auth .btn.primary{width:100%;min-height:44px;margin-top:16px;font-size:var(--t-l)}
+.auth .foot{margin-top:18px;font-size:var(--t-s)}
+.auth .lng{margin-top:30px}
+/* admin console */
+.adm{max-width:1360px;margin:0 auto;padding:0 var(--page-x) 96px}
+.adm .top .sec{font-size:var(--t-xl);font-weight:600;margin-left:14px;padding-left:14px;border-left:1px solid var(--line);line-height:1.2}
+.adm-b{display:grid;grid-template-columns:168px minmax(0,1fr);gap:40px;margin-top:14px}
+.adm-n{display:flex;flex-direction:column;gap:2px;position:sticky;top:12px;align-self:start}
+.adm-n button{padding:8px 12px;border:0;border-radius:6px;background:none;text-align:left;color:var(--ink2);white-space:nowrap}
+.adm-n button:hover{background:var(--hover);color:var(--ink)}
+.adm-n button[aria-current]{background:var(--rail);color:var(--ink);font-weight:600}
+.adm-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;min-height:38px}
+.adm-h h2{font-size:var(--t-xl);margin-right:auto}
+.adm-s{color:var(--ink2);margin:2px 0 14px;max-width:72ch}
+.adm h3{font-size:var(--t-l);margin:28px 0 8px} .adm h3 .quiet{font-weight:400;font-size:var(--t-m);margin-left:6px}
+.adm .back-l{display:inline-flex;align-items:center;gap:4px;margin:0 0 8px -4px;padding:4px;border:0;background:none;color:var(--ink2)}
+.adm .back-l:hover{color:var(--ink)}
+.t.low td{height:40px;padding-block:4px}
+.t tr.go{cursor:pointer} .t tr.go:hover>td{background:var(--hover)} .t tr.open>td{background:var(--sunk)}
+.t td small{display:block;font-size:var(--t-s);color:var(--ink2);line-height:1.35}
+.t td.r,.t th.r{text-align:right;white-space:nowrap} .t .nw{white-space:nowrap}
+.t .nmc{display:flex;align-items:center;gap:10px;min-width:0} .t .nmc .pv{width:18px;height:18px}
+.t .nm-b:focus-visible{outline:3px solid var(--use);outline-offset:2px}
+.t .btn{min-height:32px;padding:0 10px}
+.t .g{display:grid;grid-template-columns:minmax(40px,90px) 44px;gap:10px;align-items:center;font-weight:600} .t .g span{text-align:right}
+.t .bad{color:var(--fault);font-weight:600}
+.t td.pan{padding:4px 18px 20px 42px;background:var(--sunk);cursor:default}
+.pan .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 40px}
+.pan h4,.split h4{font-size:var(--t-m);margin:14px 0 4px}
+.pan .plist{margin:0;padding:0;list-style:none} .pan .plist li{display:flex;justify-content:space-between;gap:12px;min-height:32px;align-items:center} .plist small{color:var(--ink2);font-size:var(--t-s);text-align:right}
+.pan .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.t .empty{color:var(--ink2);text-align:center;height:64px}
+.addr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center}
+.addr input.in{height:36px;width:220px}
+.acts-r{display:flex;gap:8px;flex-wrap:wrap}
+.facts2{display:grid;grid-template-columns:auto 1fr;gap:8px 24px;align-items:center;margin:8px 0 0;max-width:720px} .facts2 dt{color:var(--ink3)}
+.split{display:grid;grid-template-columns:200px minmax(0,1fr);border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.split>.l{border-right:1px solid var(--line);padding:8px}
+.split>.l button.gr{display:block;width:100%;padding:8px 12px;border:0;border-radius:6px;background:none;text-align:left}
+.split>.l button.gr small{display:block;color:var(--ink2);font-size:var(--t-s)}
+.split>.l button.gr:hover{background:var(--hover)} .split>.l button.gr[aria-current]{background:var(--rail);font-weight:600} .split>.l button.gr small{font-weight:400}
+.split>.r{padding:14px 20px 20px;min-width:0} .split .cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:8px 40px}
+@media (max-width:1000px){
+  .adm-b{grid-template-columns:minmax(0,1fr);gap:14px;margin-top:4px}
+  .adm-n{flex-direction:row;flex-wrap:wrap;position:static;gap:4px}
+}
+@media (max-width:680px){
+  .top .lng,.top .thm{display:none} .me .menu .nar{display:block} .me .btn span:not(.mav){display:none}
+  .top #btnRefresh,.top #btnBoard{display:none} .adm .top .sec{display:none} .top .btn.go{min-height:34px;padding:0 10px}
+  .top .btn.keep span{display:inline}
+  .auth{padding-top:7vh} input.in,.sel{font-size:16px}
+  .adm-n button{padding:8px 10px}
+  .pan .cols,.split .cols{grid-template-columns:minmax(0,1fr)}
+  .split{grid-template-columns:minmax(0,1fr)} .split>.l{border-right:0;border-bottom:1px solid var(--line)} .split>.r{padding:12px 14px 16px}
+  .addr input.in{flex:1;width:auto;min-width:0}
+}
+/* "in use": a name with a small person mark. It never adds a column or a line to a row. */
+.upan{margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.upan ul{list-style:none;margin:0;padding:0} .upan li{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap;min-height:38px;padding:3px 0}
+.upan li>div{flex:1 1 170px;min-width:0} .upan li small{display:block;font-size:var(--t-s);color:var(--ink2)} .upan .btn{min-height:32px;padding:0 11px}
+.upan p{font-size:var(--t-s);color:var(--ink2);margin-top:8px;max-width:46ch}
+.uf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px 24px;align-items:start;max-width:640px}
+.uf .k{padding-top:8px;font-weight:600} .uf .k small{display:block;font-weight:400;font-size:var(--t-s);color:var(--ink2);max-width:30ch}
+.uf .v{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px} .uf input.in{width:64px;height:36px;text-align:right} .uf input:disabled{opacity:.5} .uf .ck{margin-left:10px}
+.uf-f{display:flex;align-items:center;gap:12px;margin-top:16px;min-height:36px} .uf-f .err{margin:0;min-height:0}
+@media (max-width:680px){.uf{grid-template-columns:minmax(0,1fr);gap:4px} .uf .v{margin-bottom:10px} .uf .ck{margin-left:0}}
+@media (max-width:1330px) and (min-width:681px){.search{flex-basis:190px} .bar{column-gap:10px}}
+/* header: the way to the admin console is a real button, the bell stays quiet */
+.top .btn.go{background:var(--surface);border-color:var(--edge);font-weight:600;color:var(--ink);margin:0 8px 0 4px} .top .btn.go:hover{border-color:var(--ink)}
+.bell .cnt{font-size:var(--t-s);font-weight:600;color:var(--ink);margin-left:-3px}
+.menu.nt{left:auto;right:0;z-index:40;width:380px;padding:0} .menu.nt button{width:auto;display:inline}
+.nt-h{display:flex;justify-content:space-between;align-items:center;padding:12px 16px 8px} .nt-h b{font-size:var(--t-l)} .menu.nt .link{padding:0;font-size:var(--t-s);font-weight:500;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--edge)}
+.nt ul{list-style:none;margin:0;padding:0;max-height:min(440px,60vh);overflow:auto} .nt li{position:relative;display:flex;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid var(--hair)} .nt li .pv{align-self:flex-start;margin-top:1px}
+.nt li>div{flex:1;min-width:0} .nt li small{display:block;font-size:var(--t-s);color:var(--ink2)} .menu.nt .nm-b{padding:0;font-size:var(--t-m);font-weight:500;max-width:100%} .menu.nt .nm-b:hover{background:none;text-decoration:underline;text-underline-offset:4px}
+.menu.nt .new .nm-b{font-weight:650} .nt .new::before{content:"";position:absolute;left:5px;top:18px;width:6px;height:6px;border-radius:50%;background:var(--use)}
+.nt .what{color:var(--fault)} .menu.nt .old .nm-b{color:var(--ink2);font-weight:400} .nt .old small{color:var(--ink3)} .nt .old .pv{opacity:.6}
+.menu.nt li .btn{display:inline-flex;min-height:32px;padding:0 11px;border:1px solid var(--line);font-size:var(--t-s)} .nt>p{padding:10px 16px 12px;border-top:1px solid var(--hair);font-size:var(--t-s);color:var(--ink2)}
+/* notices in the admin console */
+.chs{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start} .chs .box{background:var(--surface);min-width:0} .chh{display:flex;justify-content:space-between;align-items:center} .chh h4{font-size:var(--t-l)} .chs .facts2{margin-top:12px} .chs dd{overflow-wrap:anywhere;min-width:0} .chs .badt{color:var(--fault)} .chs .fld{margin:12px 0 5px}
+.gc{display:flex;gap:12px;max-width:640px;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--surface)} .gc>div{min-width:0}
+.gc-a{flex:none;width:34px;height:34px;border-radius:50%;background:#FFF;border:1px solid var(--line);display:grid;place-items:center} .gc-a svg{width:20px;height:20px}
+.gc-h{display:flex;align-items:center;gap:8px;font-size:var(--t-s)} .gc-h b{font-size:var(--t-m)} .gc-t{padding:0 5px;border-radius:3px;background:var(--rail);font-size:var(--t-s)} .gc-m{margin-top:3px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.hintp{margin-top:8px;font-size:var(--t-s);color:var(--ink2)} .link.alt{margin-top:10px;font-size:var(--t-s);font-weight:400;color:var(--ink2)} .two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px} .two.wide{grid-template-columns:minmax(0,1fr) 88px}
+.hh{margin-bottom:20px;max-width:760px} .hh h3{margin:0 0 4px} .hh p{color:var(--ink2);margin-bottom:12px} input[type="url"].in{width:min(360px,100%)}
+@media (max-width:820px){.chs{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:680px){.menu.nt{position:fixed;top:54px;left:12px;right:12px;width:auto}}
+.nf .chh h4{font-size:var(--t-l)} .nf .say{margin:6px 0 12px;color:var(--ink);line-height:1.55} .nf .lb{color:var(--ink2);margin-right:4px} .nf-to{margin:8px 0} .nf-to .bad,.nf-w .bad{color:var(--fault)}
+.nf-w{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-height:40px} .nf-w input.in{width:64px;height:34px;text-align:right;padding:0 8px} .nf-w input.in.tm{width:116px;text-align:left} .nf-w .ck{min-width:84px} .nf-w .err{margin:0;min-height:0;flex-basis:100%} .nf-w .url{overflow-wrap:anywhere} .nf-w input:disabled{opacity:.5}
+.nf-d{margin-top:6px} .nf-d>summary{cursor:pointer;color:var(--ink2);padding:4px 0;width:max-content;max-width:100%} .nf-d>summary:hover{color:var(--ink)} .nf-d[open]{padding-bottom:4px}
+.gcs{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start} .gcs .gc{max-width:none}
+.dlg.wide{width:min(940px,100%)} .dlg.wide h3{font-size:var(--t-l);margin:22px 0 4px} .dlg.wide .box{background:var(--surface)} .dlg.wide .addr input.in{width:min(440px,100%)}
+.nt-l{max-height:min(520px,62vh);overflow:auto} .nt ul{max-height:none;overflow:visible} .nt h4{padding:10px 16px 6px;font-size:var(--t-s);font-weight:500;color:var(--ink2);border-top:1px solid var(--hair)} .nt-l ul+h4{border-top-color:var(--line)} .nt h4+ul>li:first-child{border-top:0;padding-top:4px}
+.nt .lm{padding-block:7px} .nt .lm>small{flex:none} .nt .lv{display:block;color:var(--ink2);font-size:var(--t-s)} .nt .lv.near{color:var(--near-ink)} .nt .lm.new::before{top:15px} .nt-l>p{padding:14px 16px;color:var(--ink2);border-top:1px solid var(--hair)}
+@media (max-width:820px){.gcs{grid-template-columns:minmax(0,1fr)}}
+.nf-w.after{padding-left:26px;gap:0 16px;min-height:34px} .nf-w.after .ck{min-width:0} .nf-w.after input.in{width:56px;height:32px} .nf-n{display:inline-flex;align-items:center;gap:6px} .nf-n .ck{gap:0}
+.dlg h2[tabindex="-1"]:focus-visible,.adm h2[tabindex="-1"]:focus-visible{outline:0} .dlg.wide .err:empty{display:none}
+
+/* signing in, also as a dialog in the middle of work */
+.auth .say{padding:10px 14px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.auth form .err:empty{display:none} .auth .foot .link{font-size:var(--t-s)} .auth .pane .foot:first-child{margin-top:14px}
+input.in.fixed{background:var(--sunk);border-color:var(--line)}
+.ck.tall{align-items:flex-start;margin-top:18px} .ck.tall input{margin-top:3px} .ck.tall small{display:block;margin:2px 0 0;text-align:left}
+.auth-d .btn.primary{width:100%;min-height:40px;margin-top:14px} .auth-d .fld{margin:14px 0 5px} .auth-d form .err:empty{display:none} .auth-d .btn.plain{width:100%;margin:6px 0 12px}
+.dlg .rule{margin:6px 0 0;font-size:var(--t-s);color:var(--ink2)} .dlg .rule.ok::after{content:" ✓";color:var(--use);font-weight:600}
+.dlg .plist{list-style:none;margin:0;padding:0} .dlg .plist li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;border-top:1px solid var(--hair)} .dlg .plist li:first-child{border-top:0} .dlg .plist li>div small{display:block;text-align:left}
+#first .btn,#note .btn{flex:none}
+.nf-own{margin:4px 0 10px;max-width:640px;background:var(--surface)}
+.addr .in.num{width:96px;text-align:right} .addr .err{margin:0;min-height:0} .addr [role="status"]:empty{display:none}
+.t .nmc .nm{font-weight:500;overflow-wrap:anywhere}
+.bad{color:var(--fault)} .hintp.bad{color:var(--fault)}
+@media (max-width:680px){.notice{flex-wrap:wrap} .notice>div{flex:1 1 60%} .nf-w.after{padding-left:0}}
+.dlg.wide .chs+.adm-h{margin-top:20px} .dlg.wide .adm-h h3{margin:0}
+@media (max-width:1160px){.top .upd{display:none} .top .btn:not(.keep) span:not(.mav),.top .me .btn span:not(.mav){display:none}}
+@media (max-width:680px){.addr input.in.num{flex:none;width:96px} .pan .plist li{flex-wrap:wrap;justify-content:flex-start;gap:0 12px;padding:4px 0} .pan .plist li>:first-child{margin-right:auto} .pan .plist .us{flex:none}}
+@media (min-width:681px) and (max-width:1060px){.t.wide :is(th,td):is(:nth-child(3),:nth-child(6)){display:none}}
+/* what an account is, and who may look at it */
+.ac-row .sta .sh-w::before{content:", "} .opt.off{opacity:.6;cursor:default} .sr-g{margin:8px 0 0 28px}
+.dlg .opt small:empty{display:none} .kd-s{margin-top:14px} .kd-s p+p{margin-top:8px} .kd-s .strong{font-weight:600}
+.selbar{margin:0 0 12px;min-height:40px} .selbar b{margin-right:8px;font-weight:600} .t .nmc .ck{min-height:24px}
+.menu.nt .nm-t{display:block;font-weight:500} .t td small .link{font-size:var(--t-s);font-weight:400}
+@media (max-width:860px){.top #btnAccts.by-adm span,.top .demo{display:none}}
+.row .acct .own{flex-shrink:99} /* the name of the account keeps its room longest */
+@media (min-width:681px) and (max-width:1340px){.t.wide :is(th,td):nth-child(6){display:none}}
+@media (max-width:680px){.top{gap:2px} .top .btn.plain{padding:0 8px} .top .btn.go{margin:0 2px}}
+@media (min-width:681px) and (max-width:1060px){.t.wide .plan{display:none}}
+/* from where the page can be reached */
+textarea.in{display:block;width:min(640px,100%);padding:8px 12px;border:1px solid var(--edge);border-radius:6px;background:var(--surface);color:var(--ink);font:inherit;line-height:1.6;resize:vertical} textarea.in:disabled{background:var(--sunk);border-color:var(--line);opacity:.7}
+.rg-w{max-width:640px;margin-bottom:12px} .rg-w p+p,.rg-w .acts-r{margin-top:8px}
+.rg-l{list-style:none;margin:2px 0 10px;padding:0;max-width:640px} .rg-l li{display:flex;flex-wrap:wrap;gap:2px 18px;padding:5px 0;border-top:1px solid var(--hair)} .rg-l li:first-child{border-top:0} .rg-l li>:first-child{min-width:150px;overflow-wrap:anywhere} .rg-l span:empty{display:none}
+#adm [aria-labelledby="rgh"] .hintp{max-width:72ch} #adm [aria-labelledby="rgh"] .err .btn{margin-top:8px} #adm [aria-labelledby="rgh"] .err:empty{display:none} #adm [aria-labelledby="rgh"] .fld{margin:12px 0 6px}
+/* a Google Chat card */
+.gc-c{margin-top:8px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;line-height:1.5;overflow-wrap:anywhere} .gc-r{display:flex;gap:14px;align-items:center;padding:8px 0} .gc-r .pv{flex:none;width:22px;height:22px} .gc-r>div{min-width:0} .gc-r small{display:block;font-size:var(--t-s);color:var(--ink2)} .gc-u{padding:4px 0 8px;color:var(--use)} .gc>div{flex:1}
+@media (max-width:680px){textarea.in{font-size:16px}}
+
+/* ---- "in use" by me (green) and by others (violet): the mark and the name, never the row; the text still says who ---- */
+/* the name of an account of one's own is drawn in the primary blue */
+.nm-b.own-n{color:var(--use)}
+/* monitor mode, signed in: start or end one's mark on a tile; shown on hover, focus or tap, always on touch screens */
+.bd-ctl .btn.signin{font-weight:500}
+/* new password: the state of each field, said in words, with an icon and the border */
+.pw-w{position:relative} .pw-w input.in{padding-right:46px}
+.pw-eye{position:absolute;right:2px;top:2px;bottom:2px;width:40px;display:grid;place-items:center;border:0;border-radius:4px;background:none;color:var(--ink2);cursor:pointer}
+.pw-eye .ic{width:18px;height:18px} .pw-eye:hover{color:var(--ink)} .pw-eye:focus-visible{outline:3px solid var(--use);outline-offset:-3px}
+.pwm{display:flex;align-items:flex-start;gap:6px;margin:6px 0 0;font-size:var(--t-s);line-height:1.4;color:var(--ink2)}
+.pwm .ic{flex:none;width:16px;height:16px;margin-top:1px}
+.pwm.bad{color:var(--fault);font-weight:600} .pwm.ok{color:var(--good);font-weight:600}
+input.in.bad{border-color:var(--fault);box-shadow:0 0 0 1px var(--fault)} input.in.good{border-color:var(--good)}
+/* group console: the manager's page has the console's shape */
+.tm-g{display:flex;flex-direction:column;gap:2px;margin:0 0 16px} .tm-g .sel{height:36px}
+.tm-into{margin:0 0 10px;font-weight:600}
+.mgr{display:inline-block;margin-left:8px;padding:0 6px;border:1px solid var(--edge);border-radius:4px;font-size:var(--t-s);font-weight:500;color:var(--ink2);white-space:nowrap}
+.ck .mgr-ck{margin-left:auto}
+.gpm{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px} .gpm>.ck:last-child:not(:first-child){font-size:var(--t-s);color:var(--ink2)}
+.gown li{justify-content:flex-start;gap:8px} .gown .pv{width:16px;height:16px}
+/* automatic in-use: the "자동" in a mark, and the setup panel */
+.au-d h3{margin:20px 0 6px;font-size:var(--t-l)} .au-d h3:first-of-type{margin-top:12px} .au-d .dlg-b>p{margin:8px 0 6px}
+.au-l,.au-adm .plist{list-style:none;margin:0;padding:0} .au-l li,.au-adm li{display:flex;align-items:center;justify-content:space-between;gap:4px 12px;flex-wrap:wrap;min-height:40px;padding:4px 0;border-bottom:1px solid var(--line)}
+.au-l li>div,.au-adm li>div{flex:1 1 200px;min-width:0} .au-l small,.au-adm small{display:block;color:var(--ink2);font-size:var(--t-s);text-align:left}
+.au-new{margin-top:10px} .au-new .fld{display:block;width:100%}
+.au-sec{margin:12px 0;padding:10px 12px;border:1px solid var(--mine);border-radius:6px;background:var(--surface)}
+.au-c{display:flex;align-items:flex-start;gap:8px;margin:0 0 8px} .au-c .btn{flex:none;min-height:32px;padding:0 11px}
+.au-pre{flex:1;min-width:0;margin:0;max-height:220px;overflow:auto;padding:9px 11px;background:var(--sunk);border:1px solid var(--line);border-radius:6px;font:12.5px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all;color:var(--ink)}
+.au-ph{padding:0 3px;border:1px dashed var(--ink3);border-radius:3px;color:var(--ink2);font-style:italic}
+.au-os{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px} .au-t{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 4px} .au-f{margin-top:16px}
+@media (max-width:480px){.au-c{flex-direction:column;align-items:stretch} .au-c .btn{align-self:flex-end}}
+.au-f2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px} .au-new>.btn{margin-top:8px} .au-new .err{margin-top:8px}
+.au-warn{margin:6px 0 10px;padding:8px 11px;border-left:3px solid var(--warn,#b7791f);background:var(--surface);color:var(--ink)}
+@media (max-width:480px){.au-f2{grid-template-columns:1fr}}
+.au-l small.au-old,.au-adm small.au-old{color:var(--warn-ink);font-weight:600}
+.au-man{margin:10px 0 4px} .au-man>summary{cursor:pointer;min-height:32px;padding:6px 0;color:var(--ink2)} .au-man[open]>summary{margin-bottom:6px}
+.au-l small.au-res,.au-adm small.au-res{color:var(--ink)}

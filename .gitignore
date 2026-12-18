@@ -1,0 +1,17 @@
+target
+data
+backup/
+.env
+.env.*
+!.env.example
+accounts.txt
+compose.accounts.yaml
+.omc/
+.credentials.json
+auth.json
+*.aisb
+*.db
+*.db-wal
+*.db-shm
+*.pem
+.DS_Store

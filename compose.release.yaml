@@ -1,0 +1,22 @@
+# The prebuilt images of a release from GitHub Container Registry, instead of
+# building them here. Use it together with compose.yaml; the simplest way is
+# these two lines in .env, so that every docker compose command uses both:
+#
+#   COMPOSE_FILE=compose.yaml:compose.release.yaml
+#   AISCOUTER_VERSION=latest
+#
+# Start or upgrade:  docker compose pull && docker compose up -d
+# AISCOUTER_VERSION=latest follows each new release; set a version such as
+# 0.1.0 to stay on it. (On Windows, separate the files in COMPOSE_FILE with ;)
+
+services:
+  hub:
+    image: ghcr.io/raeseoklee/aiscouter-hub:${AISCOUTER_VERSION:-latest}
+    build: !reset null
+    pull_policy: missing
+  worker:
+    image: ghcr.io/raeseoklee/aiscouter-worker:${AISCOUTER_VERSION:-latest}
+    build: !reset null
+    pull_policy: missing
+  tools:
+    image: ghcr.io/raeseoklee/aiscouter-worker:${AISCOUTER_VERSION:-latest}

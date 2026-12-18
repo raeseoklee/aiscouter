@@ -1,0 +1,6 @@
+# Dockerfiles, compose files and sources must keep LF line endings, also in a
+# checkout on Windows.
+* text=auto eol=lf
+*.woff2 binary
+*.webp binary
+*.png binary

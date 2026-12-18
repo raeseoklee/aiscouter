@@ -1,0 +1,25 @@
+{
+  "name": "aiscouter",
+  "displayName": "aiscouter",
+  "description": "Tells your self-hosted aiscouter hub which Claude account Claude Code uses (automatic in-use mark), and adds the aiscouter MCP tools: accounts, use_account, stop_using.",
+  "author": { "name": "Raeseok Lee" },
+  "homepage": "https://github.com/raeseoklee/aiscouter/blob/main/docs/auto-inuse.md",
+  "repository": "https://github.com/raeseoklee/aiscouter",
+  "license": "MIT",
+  "keywords": ["aiscouter", "usage limits", "rate limits", "mcp", "hooks"],
+  "userConfig": {
+    "hub_url": {
+      "type": "string",
+      "title": "aiscouter hub address",
+      "description": "The address of your aiscouter page, such as https://aiscouter.example.com, without a / at the end",
+      "required": true
+    },
+    "token": {
+      "type": "string",
+      "title": "aiscouter personal token",
+      "description": "A personal token (asc_...) made under Automatic in-use on the aiscouter page",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

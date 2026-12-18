@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/hub", "crates/agent", "crates/gateway", "crates/front"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Debug builds of the key derivation are unbearably slow.
+[profile.dev.package."*"]
+opt-level = 2

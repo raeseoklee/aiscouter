@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+# Worker image: everything that touches a saved login.
+# - aiscouter-agent supervise  (default): one collector process per account,
+#   plus the login gateway
+# - aiscouter-gateway: web login; runs the vendors' official CLIs
+# - aiscouter-tools: export, import, migration (compose service "tools")
+FROM rust:alpine AS build
+ARG TARGETARCH
+RUN apk add --no-cache musl-dev build-base
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+# Static musl binaries: they run unchanged in the Debian-based image below.
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/usr/local/cargo/git \
+    --mount=type=cache,id=aiscouter-worker-${TARGETARCH},target=/src/target \
+    cargo build --release --locked -p aiscouter-agent -p aiscouter-gateway -p aiscouter-hub --bin aiscouter-agent --bin aiscouter-gateway --bin aiscouter-tools \
+    && mkdir /out \
+    && cp target/release/aiscouter-agent target/release/aiscouter-gateway target/release/aiscouter-tools /out/
+
+FROM node:22-slim
+LABEL org.opencontainers.image.title="aiscouter-worker" \
+      org.opencontainers.image.description="aiscouter worker: the collectors and the login gateway of a self-hosted dashboard of Claude and ChatGPT/Codex subscription usage limits" \
+      org.opencontainers.image.source="https://github.com/raeseoklee/aiscouter" \
+      org.opencontainers.image.licenses="MIT"
+ARG CLAUDE_CODE_VERSION=2.1.347
+ARG CODEX_VERSION=0.177.4
+# ca-certificates: the Codex CLI verifies TLS against the system store.
+# The directories belong to the runtime user, so fresh named volumes are writable.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} @openai/codex@${CODEX_VERSION} \
+    && npm cache clean --force \
+    && mkdir /accounts /data /backup && chown 65534:65534 /accounts /data
+COPY --from=build --chmod=0755 /out/aiscouter-tools /usr/local/bin/
+# Execute-only, on purpose: the kernel starts a program that its user cannot
+# read as non-dumpable, so a login CLI (same uid) can never read or trace these
+# processes, which hold the tokens, not even in the moment they start.
+COPY --from=build --chmod=0711 /out/aiscouter-agent /out/aiscouter-gateway /usr/local/bin/
+USER 65534:65534
+ENV HOME=/tmp AISCOUTER_ACCOUNTS_DIR=/accounts AISCOUTER_WORK_DIR=/work
+WORKDIR /tmp
+ENTRYPOINT []
+CMD ["aiscouter-agent", "supervise"]

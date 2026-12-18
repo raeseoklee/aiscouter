@@ -1,0 +1,27 @@
+# aiscouter
+
+> aiscouter is a self-hosted dashboard for people and teams who use Claude Code and Codex: it shows the usage limits (5-hour and weekly rate limits), reset times and in-use marks of many Claude and ChatGPT/Codex subscription accounts on one page.
+
+aiscouter runs as two Docker containers. Each release publishes prebuilt images for linux/amd64 and linux/arm64 (ghcr.io/raeseoklee/aiscouter-hub and ghcr.io/raeseoklee/aiscouter-worker, tags latest and X.Y.Z) and static binaries for Linux (x86_64, aarch64) and macOS, with SHA256SUMS. The hub serves the web page and a JSON API and keeps the account list and usage history in SQLite; it never sees a login. The worker holds the saved logins and runs one collector process per account, which asks the vendor for the account's usage every few minutes and posts a snapshot to the hub. Accounts are added and logged in from the web page with the vendors' official command-line tools. People sign in, see the team accounts an admin gave them plus their own, and mark a team account as "in use" so the team knows who is working on which account; a hook for Claude Code and Codex can set that mark by itself, and an MCP endpoint lets an assistant ask for usage. aiscouter only shows usage: it is not a tool for sharing accounts, and it does not pool accounts or get around limits. Sharing one personal subscription among several people is generally not allowed by the providers; use plans with a seat per person and follow each provider's terms. It is MIT-licensed and not affiliated with Anthropic or OpenAI; Claude and ChatGPT/Codex are trademarks of their owners.
+
+## Docs
+
+- [Install](https://github.com/raeseoklee/aiscouter/blob/main/README.md#quick-start): Docker Compose with the prebuilt images (`docker compose pull && docker compose up -d`), upgrade, binaries, build from source
+- [Releases](https://github.com/raeseoklee/aiscouter/releases): release notes, binary archives, compose files and SHA256SUMS
+- [README](https://github.com/raeseoklee/aiscouter/blob/main/README.md): what it does, quick start, how it works, people, notices, monitor mode
+- [README in Korean](https://github.com/raeseoklee/aiscouter/blob/main/README.ko.md): the same in Korean
+- [FAQ](https://github.com/raeseoklee/aiscouter/blob/main/README.md#faq): common questions (several accounts in one place, reset times, credentials, teams, Claude Code and Codex CLI, affiliation)
+- [Configuration](https://github.com/raeseoklee/aiscouter/blob/main/docs/configuration.md): accounts, people and permissions, settings, every environment variable, logging in, monitor mode
+- [Automatic in-use](https://github.com/raeseoklee/aiscouter/blob/main/docs/auto-inuse.md): personal tokens, the hook for Claude Code and Codex (setup, uninstall, versions), the Claude Code plugin, the MCP endpoint and its tools
+- [Let an AI agent set it up](https://github.com/raeseoklee/aiscouter/blob/main/docs/agent-setup.md): copy-ready prompts for a coding agent (install, update, HTTPS, automatic in-use, a failing collector)
+- [API](https://github.com/raeseoklee/aiscouter/blob/main/docs/api.md): HTTP endpoints, snapshot rules, how consumption is counted
+- [Security](https://github.com/raeseoklee/aiscouter/blob/main/docs/security.md): what each container can reach, how logins are protected, personal tokens, limits
+- [Migration and backup](https://github.com/raeseoklee/aiscouter/blob/main/docs/migration.md): upgrading, moving to another machine, backups
+- [Real client addresses](https://github.com/raeseoklee/aiscouter/blob/main/docs/front.md): the optional front proxy for Docker Desktop
+
+## Optional
+
+- [Claude Code plugin](https://github.com/raeseoklee/aiscouter/blob/main/integrations/claude-code-plugin): hooks and MCP for Claude Code as a plugin; the repository is its marketplace
+- [License](https://github.com/raeseoklee/aiscouter/blob/main/LICENSE): MIT
+- [Third-party notices](https://github.com/raeseoklee/aiscouter/blob/main/THIRD_PARTY_NOTICES.md): fonts and icons with their licenses
+- [Citation](https://github.com/raeseoklee/aiscouter/blob/main/CITATION.cff): how to cite aiscouter

@@ -1,0 +1,37 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$OS\" = Windows_NT ]; then powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/aiscouter-hook.ps1\" claude; else sh \"${CLAUDE_PLUGIN_ROOT}/scripts/aiscouter-hook.sh\" claude; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$OS\" = Windows_NT ]; then powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/aiscouter-hook.ps1\" claude stop; else sh \"${CLAUDE_PLUGIN_ROOT}/scripts/aiscouter-hook.sh\" claude stop; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$OS\" = Windows_NT ]; then powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/aiscouter-hook.ps1\" claude end; else sh \"${CLAUDE_PLUGIN_ROOT}/scripts/aiscouter-hook.sh\" claude end; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

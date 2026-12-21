@@ -151,6 +151,9 @@ struct Config {
     trusted_proxies: Vec<gate::Net4or6>,
     /// The hub has a certificate of its own: passwords only over HTTPS.
     tls: bool,
+    /// AISCOUTER_TLS_ALLOW_HTTP=1 with a certificate: plain HTTP is still served
+    /// as without one, for clients that cannot move to HTTPS yet.
+    plain_http: bool,
     /// Gateway of the container network. Docker Desktop shows every client with
     /// this address, so it says nothing about who it is.
     gateway_ip: Option<IpAddr>,
@@ -1516,6 +1519,12 @@ async fn serve(data_dir: String) {
         (None, None) => None,
         _ => quit("set both AISCOUTER_TLS_CERT and AISCOUTER_TLS_KEY, or neither".into()),
     };
+    let allow_http = aiscouter_core::env::var("AISCOUTER_TLS_ALLOW_HTTP").is_some_and(|v| v == "1");
+    match (allow_http, certs.is_some()) {
+        (true, false) => eprintln!("aiscouter-hub: warning: AISCOUTER_TLS_ALLOW_HTTP has no effect without AISCOUTER_TLS_CERT and AISCOUTER_TLS_KEY"),
+        (true, true) => eprintln!("aiscouter-hub: warning: AISCOUTER_TLS_ALLOW_HTTP=1: plain HTTP is still served, and passwords sent over it can be read on the network"),
+        _ => {}
+    }
     let extra_ca = file("AISCOUTER_CA_FILE").map(|f| std::fs::read(&f).unwrap_or_else(|e| quit(format!("AISCOUTER_CA_FILE: cannot read {}: {e}", f.display()))));
     let net = wire::Net::new(extra_ca.as_deref()).unwrap_or_else(|e| quit(format!("AISCOUTER_CA_FILE: {e}")));
     let cfg = Config {
@@ -1528,6 +1537,7 @@ async fn serve(data_dir: String) {
         public_url,
         trusted_proxies,
         tls: certs.is_some(),
+        plain_http: certs.is_some() && allow_http,
         gateway_ip,
         container_nets,
         in_container,
@@ -1737,6 +1747,7 @@ pub(crate) mod tests {
             public_url: None,
             trusted_proxies: vec![],
             tls: false,
+            plain_http: false,
             gateway_ip: None,
             container_nets: vec![],
             in_container: false,

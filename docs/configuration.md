@@ -96,7 +96,7 @@ Nothing needs a domain or HTTPS. Every feature works over plain HTTP and by IP a
 | **Your own domain, certificate from a public authority** | The same. Let your ACME client write into the mounted folder; a renewal needs no restart. Set `AISCOUTER_PORT=443` if you like. |
 | **Behind a reverse proxy** | `AISCOUTER_TRUSTED_PROXIES` with the proxy's exact address (give its container a fixed one). The proxy must set `X-Forwarded-Proto`, `X-Forwarded-For` and `X-Forwarded-Host`. Without this setting the hub treats the connection as plain HTTP. |
 
-With a certificate the same port still accepts plain HTTP, but takes no password there: pages lead to `https://`, and the API answers 403 `use_https`. Two exceptions: `/healthz`, and the worker, whose connection stays inside the container network (from private addresses, but not from the network's gateway, which stands for clients outside). A worker on another machine then needs an `https` address whose certificate a public authority issued. The hub asks browsers to use HTTPS only (HSTS) when the public address is set to an `https` one and is the address in use. Browsers apply that to every port of the name. Cookies are marked `Secure` whenever the request came over HTTPS.
+With a certificate the same port still accepts plain HTTP, but takes no password there: pages lead to `https://`, and the API answers 403 `use_https`. Two exceptions: `/healthz`, and the worker, whose connection stays inside the container network (from private addresses, but not from the network's gateway, which stands for clients outside). A worker on another machine then needs an `https` address whose certificate a public authority issued. The hub asks browsers to use HTTPS only (HSTS) when the public address is set to an `https` one and is the address in use. Browsers apply that to every port of the name. Cookies are marked `Secure` whenever the request came over HTTPS. To keep plain HTTP working as before during a move, set `AISCOUTER_TLS_ALLOW_HTTP=1`.
 
 **Never trust a whole network as a proxy.** Everybody in it could claim any address. With Docker Desktop all clients come from the gateway of the container network (which need not be a private address), so trusting that network means trusting everybody. The hub warns about it when it starts.
 
@@ -159,6 +159,7 @@ A notice that is waiting is dropped when the account has another owner by then.
 | `AISCOUTER_PUBLIC_URL` | unset | Address of the page for links, such as `https://scouter.example.com`, without a path. An admin can set another one on the page. See [Address and HTTPS](#address-and-https). |
 | `AISCOUTER_TRUSTED_PROXIES` | unset | Comma-separated exact addresses (`192.0.2.5`) of reverse proxies, never a whole network. Only their `X-Forwarded-For`, `-Proto` and `-Host` headers are believed. |
 | `AISCOUTER_TLS_CERT`, `AISCOUTER_TLS_KEY` | unset | Certificate chain and key (PEM). The hub then speaks HTTPS on its port and takes no passwords over HTTP. Set both or neither. Renewed files are taken over within 30 seconds. |
+| `AISCOUTER_TLS_ALLOW_HTTP` | unset | `1`: with a certificate, plain HTTP is still served as without one (no redirect, no `use_https`). For a move to HTTPS step by step, while hook scripts or links still use `http://`. Passwords sent over HTTP can then be read on the network. |
 | `AISCOUTER_CA_FILE` | unset | Further certificate authorities (PEM) to trust for the mail server and webhooks. |
 | `AISCOUTER_FRONT_SECRET` | unset | Secret of [aiscouter-front](front.md), 16 to 512 characters and different from the tokens. Only whoever knows it is believed about a client's address. |
 
@@ -217,7 +218,7 @@ The two command variables exist for tests and operators. They are split on white
 
 | Goes to | Variables |
 |---|---|
-| Hub | `AISCOUTER_TOKEN`, `AISCOUTER_ADMIN_TOKEN`, `AISCOUTER_VIEW_PASSWORD`, `AISCOUTER_LOGIN_PASSWORD`, `AISCOUTER_GATEWAY_TOKEN`, `AISCOUTER_WEB_LOGIN`, `AISCOUTER_LOGIN_MAX_SESSIONS`, `AISCOUTER_LOGIN_UNLOCK_SECS`, `AISCOUTER_UTC_OFFSET_MIN`, `AISCOUTER_RETENTION_DAYS`, `AISCOUTER_STALE_SECS`, `AISCOUTER_MAX_ACCOUNTS`, `AISCOUTER_OPEN_INGEST`, `AISCOUTER_PUBLIC_URL`, `AISCOUTER_TRUSTED_PROXIES`, `AISCOUTER_TLS_CERT`, `AISCOUTER_TLS_KEY`, `AISCOUTER_CA_FILE`, `AISCOUTER_FRONT_SECRET` |
+| Hub | `AISCOUTER_TOKEN`, `AISCOUTER_ADMIN_TOKEN`, `AISCOUTER_VIEW_PASSWORD`, `AISCOUTER_LOGIN_PASSWORD`, `AISCOUTER_GATEWAY_TOKEN`, `AISCOUTER_WEB_LOGIN`, `AISCOUTER_LOGIN_MAX_SESSIONS`, `AISCOUTER_LOGIN_UNLOCK_SECS`, `AISCOUTER_UTC_OFFSET_MIN`, `AISCOUTER_RETENTION_DAYS`, `AISCOUTER_STALE_SECS`, `AISCOUTER_MAX_ACCOUNTS`, `AISCOUTER_OPEN_INGEST`, `AISCOUTER_PUBLIC_URL`, `AISCOUTER_TRUSTED_PROXIES`, `AISCOUTER_TLS_CERT`, `AISCOUTER_TLS_KEY`, `AISCOUTER_TLS_ALLOW_HTTP`, `AISCOUTER_CA_FILE`, `AISCOUTER_FRONT_SECRET` |
 | Worker | `AISCOUTER_TOKEN`, `AISCOUTER_GATEWAY_TOKEN`, `AISCOUTER_WEB_LOGIN`, `AISCOUTER_INTERVAL_SECS`, `AISCOUTER_LOGIN_TIMEOUT_SECS`, `AISCOUTER_LOGIN_MAX_SESSIONS` |
 | Compose itself | `AISCOUTER_BIND`, `AISCOUTER_PORT` |
 

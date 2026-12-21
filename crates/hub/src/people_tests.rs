@@ -1311,6 +1311,34 @@ async fn an_account_of_a_suspended_person_is_collected_again_once_it_is_shared()
 }
 
 #[tokio::test]
+async fn with_a_certificate_plain_http_can_still_be_allowed() {
+    let (_, mut st) = app();
+    let mut cfg = crate::tests::cfg(Some("s3cret"));
+    (cfg.tls, cfg.plain_http, cfg.gateway_ip) = (true, true, Some("10.0.0.1".parse().unwrap()));
+    st.cfg = Arc::new(cfg);
+    let app = router(st);
+    let send = |tls: bool, method: &str, uri: &str, hs: &[(&str, &str)], body: &str| {
+        let mut b = Request::builder().method(method).uri(uri).header("host", "hub.example.com:8080");
+        for (k, v) in hs {
+            b = b.header(*k, *v);
+        }
+        let mut r = b.body(Body::from(body.to_string())).unwrap();
+        r.extensions_mut().insert(ConnectInfo(Peer { addr: SocketAddr::new("203.0.113.9".parse().unwrap(), 1), tls, front: false }));
+        let app = app.clone();
+        async move { app.oneshot(r).await.unwrap() }
+    };
+    for tls in [false, true] {
+        let r = send(tls, "GET", "/", &[("authorization", BASIC)], "").await;
+        assert_eq!((r.status(), r.headers().get(header::LOCATION)), (StatusCode::OK, None), "tls={tls}: no way to https");
+        assert_eq!(send(tls, "GET", "/api/v1/me", &BROWSER, "").await.status(), StatusCode::OK, "tls={tls}");
+    }
+    let up = json!({ "login_password": LOGIN_PW, "email": "a@x.test", "name": "A", "password": PW }).to_string();
+    let r = send(false, "POST", "/api/v1/setup", &NO_AUTH_POST, &up).await;
+    assert_eq!(r.status(), StatusCode::CREATED, "as without a certificate");
+    assert!(!r.headers().get(header::SET_COOKIE).unwrap().to_str().unwrap().contains("Secure"), "Secure only over HTTPS");
+}
+
+#[tokio::test]
 async fn the_worker_in_a_container_network_of_any_range_goes_on_without_tls() {
     let (_, mut st) = app();
     let mut cfg = crate::tests::cfg(Some("s3cret"));

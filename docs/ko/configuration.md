@@ -98,7 +98,7 @@ docker compose run --rm tools reset-link you@example.com
 | **자체 도메인과 공인 인증서로** | 위와 같습니다. ACME 프로그램이 마운트한 폴더에 인증서를 쓰게 하세요. 갱신해도 다시 시작할 필요가 없습니다. 원하면 `AISCOUTER_PORT=443`으로 바꿉니다. |
 | **리버스 프록시 뒤에서** | `AISCOUTER_TRUSTED_PROXIES`에 프록시의 정확한 주소를 적습니다(프록시 컨테이너에 고정 주소를 주세요). 프록시는 `X-Forwarded-Proto`, `X-Forwarded-For`, `X-Forwarded-Host`를 보내야 합니다. 이 설정이 없으면 허브는 HTTP 연결로 봅니다. |
 
-인증서를 설정해도 같은 포트는 HTTP 연결을 받지만 비밀번호는 받지 않습니다. 화면은 `https://`로 넘기고 API는 403 `use_https`로 답합니다. 예외는 `/healthz`와 worker입니다. worker의 연결은 컨테이너 네트워크 안에 머무르므로 사설 주소에서 온 것만 받고, 바깥 접속을 대신하는 네트워크 게이트웨이 주소에서 온 것은 받지 않습니다. 이때 다른 컴퓨터에 있는 worker는 공인 인증서가 있는 `https` 주소로 연결해야 합니다. 공개 주소를 `https`로 정했고 그 주소로 접속했을 때만 브라우저에 앞으로 HTTPS만 쓰라고 알립니다(HSTS). 브라우저는 이를 그 이름의 모든 포트에 적용합니다. 쿠키에는 요청이 HTTPS로 왔을 때만 `Secure`가 붙습니다.
+인증서를 설정해도 같은 포트는 HTTP 연결을 받지만 비밀번호는 받지 않습니다. 화면은 `https://`로 넘기고 API는 403 `use_https`로 답합니다. 예외는 `/healthz`와 worker입니다. worker의 연결은 컨테이너 네트워크 안에 머무르므로 사설 주소에서 온 것만 받고, 바깥 접속을 대신하는 네트워크 게이트웨이 주소에서 온 것은 받지 않습니다. 이때 다른 컴퓨터에 있는 worker는 공인 인증서가 있는 `https` 주소로 연결해야 합니다. 공개 주소를 `https`로 정했고 그 주소로 접속했을 때만 브라우저에 앞으로 HTTPS만 쓰라고 알립니다(HSTS). 브라우저는 이를 그 이름의 모든 포트에 적용합니다. 쿠키에는 요청이 HTTPS로 왔을 때만 `Secure`가 붙습니다. 옮기는 동안 HTTP를 이전처럼 쓰려면 `AISCOUTER_TLS_ALLOW_HTTP=1`을 설정합니다.
 
 **네트워크 전체를 프록시로 믿지 마세요.** 그 안의 누구나 다른 주소인 척할 수 있습니다. Docker Desktop에서는 모든 접속이 컨테이너 네트워크의 게이트웨이(사설 주소가 아닐 수도 있음)에서 오므로, 그 네트워크를 믿으면 모두를 믿는 셈이 됩니다. 허브는 시작할 때 이를 경고합니다.
 
@@ -161,6 +161,7 @@ docker compose run --rm tools reset-link you@example.com
 | `AISCOUTER_PUBLIC_URL` | 없음 | 링크에 쓸 화면 주소. 경로 없이 `https://scouter.example.com`처럼 적습니다. 관리자가 화면에서 다른 주소를 정할 수도 있습니다. [주소와 HTTPS](#주소와-https) 참고. |
 | `AISCOUTER_TRUSTED_PROXIES` | 없음 | 리버스 프록시의 정확한 주소(`192.0.2.5`)를 쉼표로 나눠 적습니다. 네트워크 전체는 적지 마세요. 여기 적힌 곳이 보낸 `X-Forwarded-For`, `-Proto`, `-Host` 헤더만 믿습니다. |
 | `AISCOUTER_TLS_CERT`, `AISCOUTER_TLS_KEY` | 없음 | 인증서 체인과 키(PEM). 설정하면 허브가 같은 포트에서 HTTPS를 쓰고 HTTP로는 비밀번호를 받지 않습니다. 둘 다 적거나 둘 다 비워 둡니다. 파일이 갱신되면 30초 안에 반영합니다. |
+| `AISCOUTER_TLS_ALLOW_HTTP` | 없음 | `1`: 인증서가 있어도 HTTP를 인증서가 없을 때처럼 처리합니다(HTTPS로 돌리지 않고 `use_https`로 거부하지 않음). 훅 스크립트나 링크가 아직 `http://`를 쓸 때 HTTPS로 단계적으로 옮기는 용도입니다. 이때 HTTP로 보낸 비밀번호는 네트워크에서 읽힐 수 있습니다. |
 | `AISCOUTER_CA_FILE` | 없음 | 메일 서버와 웹훅에 연결할 때 추가로 믿을 인증 기관(PEM). |
 | `AISCOUTER_FRONT_SECRET` | 없음 | [aiscouter-front](front.md)와 함께 쓰는 비밀 값. 16~512자이며 토큰과 달라야 합니다. 이 값을 아는 프로그램이 알려 주는 접속 주소만 믿습니다. |
 
@@ -219,7 +220,7 @@ worker 컨테이너는 `aiscouter-agent supervise`를 첫 프로세스로 실행
 
 | 전달 대상 | 변수 |
 |---|---|
-| 허브 | `AISCOUTER_TOKEN`, `AISCOUTER_ADMIN_TOKEN`, `AISCOUTER_VIEW_PASSWORD`, `AISCOUTER_LOGIN_PASSWORD`, `AISCOUTER_GATEWAY_TOKEN`, `AISCOUTER_WEB_LOGIN`, `AISCOUTER_LOGIN_MAX_SESSIONS`, `AISCOUTER_LOGIN_UNLOCK_SECS`, `AISCOUTER_UTC_OFFSET_MIN`, `AISCOUTER_RETENTION_DAYS`, `AISCOUTER_STALE_SECS`, `AISCOUTER_MAX_ACCOUNTS`, `AISCOUTER_OPEN_INGEST`, `AISCOUTER_PUBLIC_URL`, `AISCOUTER_TRUSTED_PROXIES`, `AISCOUTER_TLS_CERT`, `AISCOUTER_TLS_KEY`, `AISCOUTER_CA_FILE`, `AISCOUTER_FRONT_SECRET` |
+| 허브 | `AISCOUTER_TOKEN`, `AISCOUTER_ADMIN_TOKEN`, `AISCOUTER_VIEW_PASSWORD`, `AISCOUTER_LOGIN_PASSWORD`, `AISCOUTER_GATEWAY_TOKEN`, `AISCOUTER_WEB_LOGIN`, `AISCOUTER_LOGIN_MAX_SESSIONS`, `AISCOUTER_LOGIN_UNLOCK_SECS`, `AISCOUTER_UTC_OFFSET_MIN`, `AISCOUTER_RETENTION_DAYS`, `AISCOUTER_STALE_SECS`, `AISCOUTER_MAX_ACCOUNTS`, `AISCOUTER_OPEN_INGEST`, `AISCOUTER_PUBLIC_URL`, `AISCOUTER_TRUSTED_PROXIES`, `AISCOUTER_TLS_CERT`, `AISCOUTER_TLS_KEY`, `AISCOUTER_TLS_ALLOW_HTTP`, `AISCOUTER_CA_FILE`, `AISCOUTER_FRONT_SECRET` |
 | worker | `AISCOUTER_TOKEN`, `AISCOUTER_GATEWAY_TOKEN`, `AISCOUTER_WEB_LOGIN`, `AISCOUTER_INTERVAL_SECS`, `AISCOUTER_LOGIN_TIMEOUT_SECS`, `AISCOUTER_LOGIN_MAX_SESSIONS` |
 | 컴포즈 자체 | `AISCOUTER_BIND`, `AISCOUTER_PORT` |
 

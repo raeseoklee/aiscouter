@@ -540,7 +540,7 @@ fn shared_password(st: &AppState, right: Right, h: &HeaderMap, c: &mut Caller) -
 }
 
 pub async fn gate(State((st, right)): State<(AppState, Right)>, mut req: Request, next: Next) -> Response {
-    if st.cfg.tls {
+    if st.cfg.tls && !st.cfg.plain_http {
         if let Some(r) = plain_http(&st, right, &req) {
             return r;
         }

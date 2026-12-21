@@ -57,6 +57,8 @@ function applyTheme() {
 
 function init() {
   state.hs = loadHs();
+  /* installable as an app (manifest in head.html): browsers want a service worker, which runs on HTTPS and localhost only */
+  if (window.isSecureContext && "serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => { /* not installable here */ });
   mountIcons(); $("#brandTop").replaceChildren(brandEl());
   $("#btnTheme").addEventListener("click", () => {
     const next = effectiveTheme() === "dark" ? "light" : "dark";

@@ -4,6 +4,8 @@
 const ME = { access: "none", person: null, d: {} };
 /* look as another person (admins) or through a monitor link: sent along with every request */
 const VIEW = { as: null, monitor: null };
+/* a revoked monitor link: the installed app (head.html) stops opening it */
+const monForget = () => { try { if (VIEW.monitor && localStorage.getItem("sw-monitor-link") === VIEW.monitor) localStorage.removeItem("sw-monitor-link"); } catch (e) { /* ignore */ } };
 const UI = { screen: "", key: "", menu: false, bell: false, lost: null, link: null, next: null, note: "", retry: false };
 const isPerson = () => ME.access === "person", previewing = () => ME.access === "preview", isMon = () => ME.access === "monitor";
 /* the common view password, or no password at all before the setup */
@@ -18,7 +20,7 @@ const AUTH = ["signin", "setup", "invite", "reset", "gone"];
 function refused(e, path) {
   const c = (e.body && e.body.code) || "";
   if (c === "address_refused" && !VIEW.monitor) setTimeout(() => location.reload(), 0); /* the hub says it on a page of its own; a wall screen goes on trying */
-  else if (c === "monitor_gone") { if (UI.screen !== "gone") setTimeout(() => show("gone"), 0); }
+  else if (c === "monitor_gone") { monForget(); if (UI.screen !== "gone") setTimeout(() => show("gone"), 0); }
   else if (e.status === 401 && c === "signed_out" && (isPerson() || previewing())) setTimeout(sessionLost, 0);
   else if (e.status === 401 && c === "signed_out" && oldWay()) meLoad().catch(() => { /* the next refresh tells */ }); /* the view password was switched off */
   else if (c === "forbidden" && isPerson() && !/\/me$/.test(path)) meLoad().catch(() => { /* the next refresh tells */ });
@@ -93,7 +95,7 @@ async function openPage() {
     renderChrome(); renderBanner(); return;
   }
   state.failing = false; renderBanner();
-  if (r.screen === "monitor") { if (isMon()) show("board"); else show("gone"); return; }
+  if (r.screen === "monitor") { if (isMon()) show("board"); else { monForget(); show("gone"); } return; }
   if (link) { show(r.screen); return; }
   if (r.screen === "setup" && ME.d.setup_needed) { show("setup"); return; }
   if (r.screen === "admin") { readAdminHash(r.hash); if (isAdmin()) { show("admin"); return; } if (!isPerson()) { UI.next = "admin"; show("signin"); return; } }

@@ -80,6 +80,14 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/boot.js"),
     include_str!("../web/page/end.html"),
 );
+/// Icons of the installed monitor app (web app manifest), drawn from assets/logo/mark-dark.svg.
+const PWA_ICONS: &[(&str, &[u8])] = &[
+    ("icon-192.png", include_bytes!("../web/pwa/icon-192.png")),
+    ("icon-512.png", include_bytes!("../web/pwa/icon-512.png")),
+    ("icon-maskable-512.png", include_bytes!("../web/pwa/icon-maskable-512.png")),
+    ("apple-touch-icon.png", include_bytes!("../web/pwa/apple-touch-icon.png")),
+];
+const SERVICE_WORKER: &str = include_str!("../web/pwa/sw.js");
 /// Pretendard v1.3.9 (SIL OFL 1.1), unmodified. The version is in the path, so
 /// the response can be cached forever; a new font file needs a new path.
 const FONT: &[u8] = include_bytes!("../web/fonts/PretendardVariable.woff2");
@@ -124,7 +132,7 @@ const MAX_INGEST_BODY: usize = 64 * 1024;
 const MIN_BUCKET_SECS: i64 = 60;
 const MAX_BUCKETS: i64 = 2000;
 const MAX_PERCENT: f64 = 1000.0;
-const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const CSP: &str = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src 'self'; connect-src 'self'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const STATUSES: [&str; 4] = ["ok", "auth_error", "rate_limited", "error"];
 
 struct Config {
@@ -315,6 +323,48 @@ async fn help_img(Path(name): Path<String>) -> Response {
         Some((_, img)) => ([(header::CONTENT_TYPE, "image/webp"), (header::CACHE_CONTROL, "public, max-age=86400")], *img).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+#[derive(Deserialize)]
+struct ManifestQuery {
+    start: Option<String>,
+}
+
+/// The web app manifest: monitor mode as an installable app. `?start=monitor` (the page at /monitor asks for it)
+/// opens the monitor link this browser saw last; the token stays in the browser (see head.html), never in an address
+/// sent to the hub. Any other value means the wall of whoever is signed in (/?board=1).
+async fn manifest(Query(q): Query<ManifestQuery>) -> Response {
+    let start = if q.start.as_deref() == Some("monitor") { "/monitor" } else { "/?board=1" };
+    let icon = |src: &str, size: &str, purpose: &str| serde_json::json!({ "src": src, "sizes": size, "type": "image/png", "purpose": purpose });
+    let m = serde_json::json!({
+        "name": "aiscouter monitor",
+        "short_name": "aiscouter",
+        "id": start,
+        "start_url": start,
+        "scope": "/",
+        "display": "fullscreen",
+        "display_override": ["fullscreen", "standalone"],
+        "background_color": "#0E1218",
+        "theme_color": "#0E1218",
+        "icons": [
+            icon("/pwa/icon-192.png", "192x192", "any"),
+            icon("/pwa/icon-512.png", "512x512", "any"),
+            icon("/pwa/icon-maskable-512.png", "512x512", "maskable"),
+        ],
+    });
+    ([(header::CONTENT_TYPE, "application/manifest+json"), (header::CACHE_CONTROL, "public, max-age=3600")], m.to_string()).into_response()
+}
+
+async fn pwa_icon(Path(name): Path<String>) -> Response {
+    match PWA_ICONS.iter().find(|(n, _)| *n == name) {
+        Some((_, img)) => ([(header::CONTENT_TYPE, "image/png"), (header::CACHE_CONTROL, "public, max-age=86400")], *img).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// Registered by the page on HTTPS (and localhost) only, so that browsers offer to install it. It keeps nothing.
+async fn service_worker() -> Response {
+    ([(header::CONTENT_TYPE, "text/javascript; charset=utf-8")], SERVICE_WORKER).into_response()
 }
 
 async fn font_license() -> Response {
@@ -1219,6 +1269,10 @@ pub(crate) fn table() -> Vec<Route> {
         r("GET", "/team", Static, get(dashboard)),
         r("GET", "/help", Static, get(dashboard)),
         r("GET", "/help/img/{name}", Static, get(help_img)),
+        // Monitor mode as an installable app.
+        r("GET", "/manifest.webmanifest", Static, get(manifest)),
+        r("GET", "/pwa/{name}", Static, get(pwa_icon)),
+        r("GET", "/sw.js", Static, get(service_worker)),
         r("GET", "/hook/aiscouter-hook.sh", Static, get(auto::hook_sh)),
         r("GET", "/hook/aiscouter-hook.ps1", Static, get(auto::hook_ps1)),
         r("POST", "/mcp", Token, post(auto::mcp)),
@@ -2305,11 +2359,52 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
+    async fn monitor_app_manifest_icons_and_worker_are_public() {
+        // With a view password set: the page needs it, the app's files do not.
+        let (app, _) = test_app(Some("s3cret"), false);
+        let get = |path: &str| {
+            let (app, path) = (app.clone(), path.to_string());
+            async move { app.oneshot(Request::builder().uri(path).body(Body::empty()).unwrap()).await.unwrap() }
+        };
+        let hdr = |r: &Response, n: header::HeaderName| r.headers().get(n).map(|v| v.to_str().unwrap().to_string()).unwrap_or_default();
+        let json = |r: Response| async move { serde_json::from_slice::<serde_json::Value>(&axum::body::to_bytes(r.into_body(), 1 << 16).await.unwrap()).unwrap() };
+        let res = get("/manifest.webmanifest").await;
+        assert_eq!(res.status(), StatusCode::OK);
+        assert_eq!(hdr(&res, header::CONTENT_TYPE), "application/manifest+json");
+        let m = json(res).await;
+        assert_eq!((&m["start_url"], &m["id"], &m["scope"], &m["display"]), (&serde_json::json!("/?board=1"), &serde_json::json!("/?board=1"), &serde_json::json!("/"), &serde_json::json!("fullscreen")));
+        assert_eq!(m["start_url"], m["id"]);
+        let srcs: Vec<String> = m["icons"].as_array().unwrap().iter().map(|i| i["src"].as_str().unwrap().to_string()).collect();
+        assert!(m["icons"].as_array().unwrap().iter().any(|i| i["purpose"] == "maskable"));
+        assert_eq!(json(get("/manifest.webmanifest?start=monitor").await).await["start_url"], "/monitor");
+        for odd in ["/manifest.webmanifest?start=https://example.com/", "/manifest.webmanifest?start=/admin"] {
+            assert_eq!(json(get(odd).await).await["start_url"], "/?board=1", "only the two known starts");
+        }
+        let mut total = 0;
+        for src in srcs.iter().map(String::as_str).chain(["/pwa/apple-touch-icon.png"]) {
+            let res = get(src).await;
+            assert_eq!((res.status(), hdr(&res, header::CONTENT_TYPE)), (StatusCode::OK, "image/png".into()), "{src}");
+            let b = axum::body::to_bytes(res.into_body(), 1 << 20).await.unwrap();
+            assert_eq!(&b[1..4], b"PNG");
+            total += b.len();
+        }
+        assert!(total <= 50 * 1024, "icons stay small: {total}");
+        assert_eq!(get("/pwa/nothing.png").await.status(), StatusCode::NOT_FOUND);
+        let res = get("/sw.js").await;
+        assert_eq!((res.status(), hdr(&res, header::CONTENT_TYPE)), (StatusCode::OK, "text/javascript; charset=utf-8".into()));
+        assert_eq!(hdr(&res, header::CACHE_CONTROL), "no-store", "a new worker is found at once");
+        assert!(DASHBOARD.contains("/manifest.webmanifest") && DASHBOARD.contains("/sw.js"), "the page links both");
+    }
+
+    #[tokio::test]
     async fn page_csp_allows_only_own_fonts() {
         let (app, _) = test_app(None, false);
         let res = app.oneshot(Request::builder().uri("/").body(Body::empty()).unwrap()).await.unwrap();
         let csp = res.headers().get(header::CONTENT_SECURITY_POLICY).unwrap().to_str().unwrap().to_string();
         assert!(csp.split("; ").any(|d| d == "font-src 'self'"), "{csp}");
+        for d in ["manifest-src 'self'", "worker-src 'self'"] {
+            assert!(csp.split("; ").any(|x| x == d), "the installable app: {csp}");
+        }
         assert!(csp.starts_with("default-src 'none'"), "{csp}");
     }
 

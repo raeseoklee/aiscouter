@@ -187,6 +187,10 @@ fn expectations(f: &Fix) -> Vec<(&'static str, &'static str, String, String, Row
         e("GET", "/help", "", n.clone(), all(200)),
         e("GET", "/help/img/{name}", "main.ko.webp", n.clone(), all(200)),
         e("GET", "/help/img/{name}", "nothing.webp", n.clone(), all(404)),
+        e("GET", "/manifest.webmanifest", "", n.clone(), all(200)),
+        e("GET", "/pwa/{name}", "icon-192.png", n.clone(), all(200)),
+        e("GET", "/pwa/{name}", "nothing.png", n.clone(), all(404)),
+        e("GET", "/sw.js", "", n.clone(), all(200)),
 
         e("GET", "/api/v1/accounts", "", n.clone(), read),
         e("GET", "/api/v1/stats/week", "", n.clone(), read),

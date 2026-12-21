@@ -418,20 +418,22 @@ function boardCtl() {
   /* a short wall-screen session (8 h, or 30 min without a change): say so, with the way out next to it */
   if (isPerson() && (from || ME.d.board_session)) kids.push(h("span", { class: "bd-here" }, ME.d.board_session ? h("small", null, t("bd_here"), " · ") : null, btn(icon("user"), t("bd_signout"), boardSignOut, "signout")));
   /* the browser can install the wall as an app (HTTPS): fullscreen hides the address bar and its install icon */
-  if (BD_APP.ask || BD_APP.ios) kids.push(btn(icon("install"), t("bd_install"), boardInstall, "install"));
+  if (BD_APP.ask || BD_APP.ios || BD_APP.android) kids.push(btn(icon("install"), t("bd_install"), boardInstall, "install"));
   kids.push(btn(icon(dark ? "sun" : "moon"), t(dark ? "theme_light" : "theme_dark"), () => { store("sw-board-theme", dark ? "light" : "dark"); applyTheme(); boardCtl(); }, "theme"), isMon() ? "" : btn(icon("exit"), t("bd_exit"), exitBoard, "exit"));
   clear(box).append(...kids);
   if (fk) { const n = box.querySelector('[data-k="' + fk + '"]'); if (n) n.focus(); }
 }
 /* "Install app": Chrome and Edge say once a page can be installed (beforeinstallprompt); kept for the button above */
 /* Safari (iPhone, iPad) has no such event: it installs from Share > Add to Home Screen, which the button explains */
-const BD_APP = { ask: null, ios: (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && navigator.standalone !== true };
+const BD_APP = { ask: null, ios: (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) && navigator.standalone !== true,
+  /* Chrome on Android offers the prompt only over HTTPS with a trusted certificate; otherwise the button explains the menu */
+  android: /Android/.test(navigator.userAgent) && !["fullscreen", "standalone"].some(d => matchMedia("(display-mode: " + d + ")").matches) };
 addEventListener("beforeinstallprompt", e => { e.preventDefault(); BD_APP.ask = e; if (BD.on) boardCtl(); });
-addEventListener("appinstalled", () => { BD_APP.ask = null; if (BD.on) boardCtl(); });
+addEventListener("appinstalled", () => { BD_APP.ask = null; BD_APP.android = false; if (BD.on) boardCtl(); });
 async function boardInstall() {
   const e = BD_APP.ask;
   if (document.fullscreenElement) await document.exitFullscreen().catch(() => { /* the prompt shows anyway */ });
-  if (!e) { if (BD_APP.ios) ask(t("bd_install_h"), t("bd_install_ios")); return; }
+  if (!e) { if (BD_APP.ios) ask(t("bd_install_h"), t("bd_install_ios")); else if (BD_APP.android) ask(t("bd_install_h"), t(window.isSecureContext ? "bd_install_and" : "bd_install_and_http")); return; }
   e.prompt();
   try { await e.userChoice; } catch (x) { /* dismissed */ }
   BD_APP.ask = null; boardCtl();

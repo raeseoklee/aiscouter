@@ -296,19 +296,30 @@ function renderBoard() {
   /* Last resort, for very many accounts on a small screen: when even the narrowest tiles would fall below a readable
      size, the wall turns pages every 15 s (in the order of the list, the summary always counts everything). */
   if (fit.u < bdFloor(vw, vh)) {
-    /* the fewest pages that reach the floor, with the accounts spread evenly (no page with a lone tile) */
-    /* page i holds the accounts from cut(i) to cut(i + 1): sizes differ by one at most, never fewer than two */
-    const cutAt = (i, pages) => Math.round(i * L.length / pages);
-    let np = 0, pf = null;
-    for (let pages = 2; pages <= Math.floor(L.length / 2); pages++) {
-      let worst = null;
-      for (let p = 0; p < pages; p++) { const f = bdFit(part(L.slice(cutAt(p, pages), cutAt(p + 1, pages))).map(s => s.length), vw, vh, band); if (!worst || f.u < worst.u) worst = f; }
-      if (worst.u >= bdFloor(vw, vh)) { np = pages; pf = worst; break; }
+    /* Pages by room, not by count: a usable account is twice as tall as a waiting one. For each column count that
+       fits the width at the floor, pages filled in order as far as they fit at the floor; the column count with the
+       fewest pages wins, then the larger scale. Every page keeps the same columns and size. */
+    const fl = bdFloor(vw, vh), n = L.length, pre = [[0, 0, 0]];
+    L.forEach((x, k) => { const r = pre[k].slice(); r[x.g > 2 ? 2 : x.g]++; pre.push(r); });
+    const need = (i, j, c) => bdNeed(c, [0, 1, 2].map(s => pre[j][s] - pre[i][s]), band).H;
+    let pf = null, cuts = null;
+    for (let c = 1; c <= 16; c++) {
+      if (bdNeed(c, [1, 0, 0], band).W * fl > vw) break;
+      /* greedy: every page as full as it fits, at least two; a lone account at the end takes one from the page before */
+      const cs = [0];
+      let ok = true;
+      for (let i = 0; i < n;) { if (i + 2 <= n && need(i, i + 2, c) * fl > vh) { ok = false; break; } let j = Math.min(n, i + 2); while (j < n && need(i, j + 1, c) * fl <= vh) j++; cs.push(j); i = j; }
+      if (!ok || cs.length < 3) continue;
+      const k = cs.length - 1; if (cs[k] - cs[k - 1] < 2) cs[k - 1]--;
+      const pages2 = cs.length - 1; let top = 0; for (let q = 0; q < pages2; q++) top = Math.max(top, need(cs[q], cs[q + 1], c));
+      if (top * fl > vh) continue;
+      const N = bdNeed(c, [1, 0, 0], band), u = Math.min(bdCap(vw, vh), vw / N.W, vh / top);
+      if (!cuts || pages2 < cuts.length - 1 || (pages2 === cuts.length - 1 && u > pf.u)) { cuts = cs; pf = { c, u }; }
     }
     /* no page count helps: one wall, as small as it must be */
     if (pf) {
-      BD.pages = np; BD.page %= BD.pages;
-      show = L.slice(cutAt(BD.page, np), cutAt(BD.page + 1, np));
+      BD.pages = cuts.length - 1; BD.page %= BD.pages;
+      show = L.slice(cuts[BD.page], cuts[BD.page + 1]);
       /* every page keeps the same columns and size */
       fit = { c: pf.c, u: pf.u };
     }

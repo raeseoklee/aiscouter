@@ -133,6 +133,7 @@ const HELP_EN = {
             ]],
             ["ul", [
               "When there are so many accounts that the text gets too small, the screen turns pages every 15 seconds.",
+              "Pick the size with \"Small / Auto / Large\", which appears when the mouse moves or the screen is tapped. \"Auto\" follows the zoom of the system and the browser and keeps the text readable; \"Small\" puts every account on one screen. The choice is kept in that browser.",
               "The buttons that appear when you move the mouse let you pick one provider.",
               "If a hidden account needs attention, a note at the top says so.",
               "With a mouse, point at a tile to see \"Start using\", \"Extend\" and \"Stop\". Moving to them with the keyboard shows them too.",

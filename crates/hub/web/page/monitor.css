@@ -141,7 +141,8 @@
 .bd-da{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 
 /* the controls that appear on mouse movement */
-.bd-ctl{position:absolute;right:calc(var(--u)*24px);bottom:calc(var(--u)*20px);display:flex;align-items:center;gap:10px;transition:opacity .15s}
+.bd-ctl{position:absolute;right:calc(var(--u)*24px);bottom:calc(var(--u)*20px);left:calc(var(--u)*24px);display:flex;flex-wrap:wrap-reverse;justify-content:flex-end;align-items:center;gap:10px;pointer-events:none;transition:opacity .15s}
+.bd-ctl>*{pointer-events:auto}
 .bd-ctl .btn{height:max(44px,calc(var(--u)*44px));padding:0 max(16px,calc(var(--u)*16px));font-size:max(15px,calc(var(--u)*15px));font-weight:600;box-shadow:0 4px 18px rgba(16,24,40,.18)}
 .bd-ctl .btn .ic,.bd-ctl .btn .pv{width:max(18px,calc(var(--u)*18px));height:max(18px,calc(var(--u)*18px))}
 .bd-ctl .bd-seg{display:flex;padding:3px;gap:2px;border:1px solid var(--line);border-radius:calc(var(--r-btn) + 3px);background:var(--seg);box-shadow:0 4px 18px rgba(16,24,40,.18)}
@@ -150,4 +151,4 @@
 .bd-ctl .bd-here{display:flex;align-items:center;gap:8px;padding-left:14px;border:1px solid var(--line);border-radius:var(--r-btn);background:var(--surface);box-shadow:0 4px 18px rgba(16,24,40,.18)}
 .bd-ctl .bd-here small{font-size:max(14px,calc(var(--u)*14px));color:var(--ink2);white-space:nowrap}
 .bd-ctl .bd-here .btn{box-shadow:none;border-color:transparent}
-.board.idle .bd-ctl{opacity:0;pointer-events:none}
+.board.idle .bd-ctl{opacity:0;pointer-events:none} .board.idle .bd-ctl>*{pointer-events:none}

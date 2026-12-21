@@ -249,7 +249,7 @@ function bdNeed(c, ns, band) {
 /* The column count that gives the largest scale; between near equals, tiles closest to their design width.
    The scale never passes the screen's own (short side / 1080), so a few accounts keep the design size. */
 function bdFit(ns, vw, vh, band) {
-  const cap = Math.min(vw, vh) / 1080, most = Math.max(1, ...ns);
+  const cap = bdCap(vw, vh), most = Math.max(1, ...ns);
   let best = null;
   for (let c = 1; c <= Math.min(16, Math.max(7, most)); c++) {
     const N = bdNeed(c, ns, band), u = Math.min(cap, vw / N.W, vh / N.H), tw = (vw - u * (2 * BDL.padX + BDL.tg * (c - 1))) / c, off = Math.abs(Math.log(tw / (BDL.tw * u)));
@@ -259,7 +259,18 @@ function bdFit(ns, vw, vh, band) {
 }
 /* below this scale a wall cannot be read any more: pages instead (see renderBoard). It stays well under the screen's
    own scale (short side / 1080): above it no page could ever reach it, and the wall would show one tile at a time. */
-const bdFloor = (vw, vh) => { const cap = Math.min(vw, vh) / 1080; return Math.min(Math.max(.55, .55 * cap), .75 * cap); };
+const bdFloor0 = (vw, vh) => { const cap = Math.min(vw, vh) / 1080; return Math.min(Math.max(.55, .55 * cap), .75 * cap); };
+/* The size of the wall. "small" is the fit above: every account on one screen, measured against the screen's short
+   side, so a screen scaled by the system (FHD at 175% is 1097 x 617) or a tablet ends up with tiny text. "auto" and
+   "large" keep a floor in CSS px instead, which already carries the system's and the browser's zoom. "auto": the
+   smallest text stays at 9.6 px. "large": a fifth over the screen's own scale, at least the design size. When the
+   accounts do not fit, the wall turns pages. The address (?size=) wins over the choice stored in this browser, so a
+   monitor link can carry it. */
+const BD_SIZES = ["small", "auto", "large"];
+const bdSize = () => { let q = null; try { q = new URL(location.href).searchParams.get("size"); } catch (e) { /* file: pages */ } if (BD_SIZES.includes(q)) return q; const v = store("sw-board-size"); return BD_SIZES.includes(v) ? v : "auto"; };
+const bdFloor = (vw, vh) => { const f = bdFloor0(vw, vh), s = bdSize(); return s === "small" ? f : s === "large" ? Math.max(1, 1.2 * Math.min(vw, vh) / 1080) : Math.max(.8, f); };
+/* the largest scale: the screen's own (short side / 1080), and never below the floor for auto and large */
+const bdCap = (vw, vh) => { const c = Math.min(vw, vh) / 1080; return bdSize() === "small" ? c : Math.max(c, bdFloor(vw, vh)); };
 const BD_SECT = [["bd_s_open", "bd_s_open_s"], ["bd_s_wait", "bd_s_wait_s"], ["bd_s_more", null]];
 
 function renderBoard() {
@@ -275,7 +286,7 @@ function renderBoard() {
   const ae = document.activeElement, keepF = ae && box.contains(ae) ? ae.getAttribute("data-f") : null;
   clear(box);
   if (!L.length) {
-    BD.pages = 1; BD.page = 0; const u = Math.min(vw, vh) / 1080; el.style.setProperty("--u", u.toFixed(4));
+    BD.pages = 1; BD.page = 0; const u = bdCap(vw, vh); el.style.setProperty("--u", u.toFixed(4));
     boardHead(L, now); box.append(h("div", { class: "bd-none" }, state.data && BD.prov !== "all" ? t("bd_noprov", provName(BD.prov)) : state.data || !state.failing ? t(state.data ? "empty_h" : "loading") : ""));
     boardDetailFill(); return;
   }
@@ -286,16 +297,18 @@ function renderBoard() {
      size, the wall turns pages every 15 s (in the order of the list, the summary always counts everything). */
   if (fit.u < bdFloor(vw, vh)) {
     /* the fewest pages that reach the floor, with the accounts spread evenly (no page with a lone tile) */
-    let per = 0, pf = null;
-    for (let pages = 2; pages <= Math.ceil(L.length / 2); pages++) {
-      const n = Math.ceil(L.length / pages); let worst = null;
-      for (let p = 0; p * n < L.length; p++) { const f = bdFit(part(L.slice(p * n, (p + 1) * n)).map(s => s.length), vw, vh, band); if (!worst || f.u < worst.u) worst = f; }
-      if (worst.u >= bdFloor(vw, vh)) { per = n; pf = worst; break; }
+    /* page i holds the accounts from cut(i) to cut(i + 1): sizes differ by one at most, never fewer than two */
+    const cutAt = (i, pages) => Math.round(i * L.length / pages);
+    let np = 0, pf = null;
+    for (let pages = 2; pages <= Math.floor(L.length / 2); pages++) {
+      let worst = null;
+      for (let p = 0; p < pages; p++) { const f = bdFit(part(L.slice(cutAt(p, pages), cutAt(p + 1, pages))).map(s => s.length), vw, vh, band); if (!worst || f.u < worst.u) worst = f; }
+      if (worst.u >= bdFloor(vw, vh)) { np = pages; pf = worst; break; }
     }
     /* no page count helps: one wall, as small as it must be */
     if (pf) {
-      BD.pages = Math.ceil(L.length / per); BD.page %= BD.pages;
-      show = L.slice(BD.page * per, (BD.page + 1) * per);
+      BD.pages = np; BD.page %= BD.pages;
+      show = L.slice(cutAt(BD.page, np), cutAt(BD.page + 1, np));
       /* every page keeps the same columns and size */
       fit = { c: pf.c, u: pf.u };
     }
@@ -322,7 +335,8 @@ function renderBoard() {
     const sumCut = () => Array.from(sum.children).some(c => c.scrollWidth > c.clientWidth + 1);
     if (sumCut()) sum.classList.add("n1");
     if (sumCut()) sum.classList.add("n2");
-    if (!cut()) break;
+    /* a narrow screen (a phone, a tablet upright) at the floor: the head and the summary must fit as well */
+    if (!cut() && head.scrollWidth <= head.clientWidth + 1 && !sumCut()) break;
     u *= .97;
   }
   /* a control that went away with the press ("끝내기" -> "사용 시작") hands the focus to its tile's other control */
@@ -366,7 +380,7 @@ function boardAwake() { BD.inAt = Date.now(); clearTimeout(BD.idleT); $("#board"
 /* the controls that appear on mouse movement: provider switch (only when there is a choice), theme, exit */
 function boardCtl() {
   const dark = boardTheme() === "dark", present = [...new Set((state.data ? state.data.accounts : []).map(a => a.provider))].sort((x, y) => PROV_ORDER.indexOf(x) - PROV_ORDER.indexOf(y));
-  const from = boardFrom(), key = [dark, lang, BD.prov, present.join(), ME.access, !!from, !!ME.d.board_session].join("|"), box = $("#bdCtl");
+  const from = boardFrom(), size = bdSize(), key = [dark, lang, BD.prov, size, present.join(), ME.access, !!from, !!ME.d.board_session].join("|"), box = $("#bdCtl");
   if (key === BD.ctlKey && box.firstChild) return;
   BD.ctlKey = key;
   const ae = document.activeElement, fk = ae && box.contains(ae) ? ae.getAttribute("data-k") : null;
@@ -374,6 +388,10 @@ function boardCtl() {
   const kids = [];
   if (present.length > 1 || BD.prov !== "all") kids.push(h("div", { class: "bd-seg", role: "group", "aria-label": t("sk_prov") }, ...["all"].concat(present).map(p => {
     const b = btn(p === "all" ? null : provIcon(p), p === "all" ? t("all") : provName(p), () => boardSetProv(p), "p-" + p); b.setAttribute("aria-pressed", String(p === BD.prov)); return b;
+  })));
+  /* the size of the wall (see bdSize) */
+  kids.push(h("div", { class: "bd-seg bd-size", role: "group", "aria-label": t("sk_size") }, ...BD_SIZES.map(z => {
+    const b = btn(null, t("bd_sz_" + z), () => boardSetSize(z), "z-" + z); b.setAttribute("aria-pressed", String(z === size)); return b;
   })));
   /* nobody is signed in on a monitor link: signing in here shows the same wall with one's own name to mark with */
   if (isMon()) kids.push(btn(icon("user"), t("bd_signin"), boardSignIn, "signin"));
@@ -406,10 +424,17 @@ async function boardSignOut() {
 }
 /* the filter lives in the address only (never in storage): two monitors on one browser profile may differ */
 function boardSetProv(p) { BD.prov = boardProv(p); BD.page = 0; boardUrl(true); renderBoard(); boardCtl(); }
+/* the size is kept in this browser and, unless it is "auto", in the address (a link copied from here keeps it) */
+function boardSetSize(z) {
+  if (!BD_SIZES.includes(z)) return;
+  store("sw-board-size", z);
+  try { const u = new URL(location.href); if (z === "auto") u.searchParams.delete("size"); else u.searchParams.set("size", z); history.replaceState(null, "", u); } catch (e) { /* file: pages */ }
+  BD.page = 0; renderBoard(); boardCtl();
+}
 function boardUrl(on) {
   try {
     const u = new URL(location.href);
-    if (on) { if (!isMon()) u.searchParams.set("board", "1"); if (BD.prov !== "all") u.searchParams.set("provider", BD.prov); else u.searchParams.delete("provider"); } else { u.searchParams.delete("board"); u.searchParams.delete("provider"); }
+    if (on) { if (!isMon()) u.searchParams.set("board", "1"); if (BD.prov !== "all") u.searchParams.set("provider", BD.prov); else u.searchParams.delete("provider"); } else { u.searchParams.delete("board"); u.searchParams.delete("provider"); u.searchParams.delete("size"); }
     history.replaceState(null, "", u);
   } catch (e) { /* file: pages */ }
 }

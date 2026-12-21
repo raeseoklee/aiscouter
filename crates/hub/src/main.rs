@@ -525,7 +525,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
     let now = now_ts();
     let stale = st.cfg.stale_secs;
     let states = st.login.login_states(Instant::now());
-    let (shown, exported) = with_db(&st, move |db| {
+    let (shown, exported, columns) = with_db(&st, move |db| {
         let rows: std::collections::HashMap<String, registry::Managed> = registry::living(db)?.into_iter().map(|m| (m.account_id.clone(), m)).collect();
         let names: std::collections::HashMap<String, String> = people::all(db)?.into_iter().map(|p| (p.id, p.name)).collect();
         let (viewer, me) = match &c.who {
@@ -589,7 +589,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
                 account: a,
             });
         }
-        Ok((out, registry::exported_at(db)?))
+        Ok((out, registry::exported_at(db)?, settings::load(db)?.board_columns))
     })
     .await?;
     let mut v = serde_json::json!({
@@ -597,6 +597,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
         "stale_after_secs": stale,
         "accounts": shown,
         "page_build": page_build(),
+        "board_columns": columns,
     });
     if let Some(t) = exported {
         v["exported_at"] = fmt_ts(t).into();

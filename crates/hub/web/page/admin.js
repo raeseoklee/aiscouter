@@ -427,7 +427,7 @@ function chatMsg(m) {
 }
 
 /* ---- settings: every value on one page, in cards, with links to each card at the top ---- */
-const SET_SECS = ["use", "limit", "access", "start", "lang", "mail"];
+const SET_SECS = ["use", "limit", "access", "start", "board", "lang", "mail"];
 function admSet() {
   const s = ADM.d.settings, own = S().filter(a => a.use.own_times && a.use.enabled), dirty = () => { ADM.dirty = true; };
   const sec = (k, title, text, rows, foot) => h("section", { class: "a-card a-ss", id: "ss-" + k, "aria-labelledby": "ssh-" + k, on: { input: dirty } }, h("div", { class: "a-ssb" }, h("div", { class: "a-ssl" }, h("h2", { id: "ssh-" + k }, title), text ? h("p", null, text) : null), h("div", { class: "a-ssr" }, rows)), foot || null);
@@ -456,13 +456,17 @@ function admSet() {
   let lg = s.language; const lseg = h("div", { class: "seg", role: "group", id: "seL", "aria-label": t("la_h") }), ldraw = () => segBtns(lseg, [["ko", "한국어"], ["en", "English"]], lg, v => { lg = v; ADM.dirty = true; ldraw(); }); ldraw();
   const au = unitBox("set-audit_days", t("s_au"), s.audit_days, t("u_d"), { min: 7, max: 3650 });
   const goLang = async () => { const a = range(au, t("s_au"), 7, 3650); if (a[1]) return a[1]; return patch("lang", { language: lg, audit_days: a[0] }); };
-  const name = { use: "ss_use", limit: "ss_limit", access: "ss_access", start: "st_h", lang: "ss_lang", mail: "ss_mail" };
+  /* 5b. the monitor wall */
+  const bc = unitBox("set-board_columns", t("bc_h"), s.board_columns, t("bc_u"), { min: 0, max: 16 });
+  const goBoard = async () => { const a = range(bc, t("bc_h"), 0, 16); if (a[1]) return a[1]; return patch("board", { board_columns: a[0] }); };
+  const name = { use: "ss_use", limit: "ss_limit", access: "ss_access", start: "st_h", board: "ss_board", lang: "ss_lang", mail: "ss_mail" };
   const go = k => { ADM.setAt = k; const e = $("#ss-" + k); if (e) { e.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); e.setAttribute("tabindex", "-1"); e.focus({ preventScroll: true }); } for (const b of document.querySelectorAll(".a-stabs button")) b.setAttribute("aria-current", b.dataset.k === k ? "true" : "false"); const tb = $('.a-stabs button[data-k="' + k + '"]'); rowShow(tb && tb.parentElement, tb); };
   return [head(t("s_set"), t("set_sub")), h("nav", { class: "a-stabs", "aria-label": t("set_nav") }, SET_SECS.map(k => h("button", { type: "button", "data-k": k, "data-f": "st:" + k, "aria-current": ADM.setAt === k ? "true" : "false", on: { click: () => go(k) } }, t(name[k])))),
     sec("use", t("ss_use"), t("se_p"), [U.rows, srow(t("s_ai"), t("s_ai_d"), ai.el, ai.i.id), srow(t("s_ai2"), t("s_ai2_d"), ai2.el, ai2.i.id), h("p", { class: "quiet a-sm" }, t("se_when")), own.length ? h("p", { class: "quiet a-sm" }, t("se_diff", own.map(a => a.label).join(", "))) : null], saveFoot("use", goUse)),
     sec("limit", t("ss_limit"), t("ss_limit_p"), [srow(t("ol_h"), t("ol_p"), ol.el, ol.i.id), srow(t("gl_h"), t("gl_p"), gl.el, gl.i.id), srow(t("sa_on"), t("sa_p"), share)], saveFoot("limit", goLim)),
     sec("access", t("ss_access"), t("ss_access_p"), [h("div", { class: "a-sr a-col a-rgw" }, rangesForm()), srow(t("ad_h"), null, [url, h("small", { class: "quiet" }, t("ad_p") + (s.public_url_default ? " " + t("ad_def", s.public_url_default) : ""))], "seUrl", true), sv0], saveFoot("access", goAcc)),
     sec("start", t("st_h"), t("st_p"), h("div", { class: "a-nfw" }, noticeForm(start))),
+    sec("board", t("ss_board"), t("ss_board_p"), [srow(t("bc_h"), t("bc_p"), bc.el, bc.i.id)], saveFoot("board", goBoard)),
     sec("lang", t("ss_lang"), t("ss_lang_p"), [srow(t("la_h"), t("la_p"), lseg), srow(t("s_au"), t("au_p"), au.el, au.i.id)], saveFoot("lang", goLang)),
     sec("mail", t("ss_mail"), t("ss_mail_p"), [h("div", { class: "chs a-chs a-one" }, mailBox()), srow(t("ic_on"), t("ic_p"), iconSwitch()), s.icon_base !== "" ? iconFold() : null])];
 }

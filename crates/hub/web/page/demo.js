@@ -71,7 +71,7 @@ const DEMO = (() => {
     /* one watch already set, on the second account to open */
     if (!seeded && watchOk()) { seeded = true; const w = list.filter(a => DEMO_P.sees(a) && a.windows.some(x => x.kind === "weekly" && x.used_percent >= 100)).sort((x, y) => Date.parse(x.windows.find(w => w.kind === "weekly").resets_at) - Date.parse(y.windows.find(w => w.kind === "weekly").resets_at))[1]; if (w) WATCH.set(w.id, { at: now - 40 * MIN, until: Date.parse(w.windows.find(x => x.kind === "weekly").resets_at) }); }
     return { exported_at: movedAt ? iso(movedAt) : undefined, generated_at: iso(now), stale_after_secs: 900, /* ?demo=1&stale=1 simulates a newer deployment */
-      page_build: params.get("stale") === "1" ? "demo-newer-build" : PAGE_BUILD,
+      page_build: params.get("stale") === "1" ? "demo-newer-build" : PAGE_BUILD, board_columns: params.has("cols") ? Number(params.get("cols")) : 10,
       accounts: list.filter(a => !a.deleting && DEMO_P.sees(a)).map(a => Object.assign(DEMO_P.fields(a), watchOk() ? { watched: WATCH.has(a.id) } : {}, { login_state: loginState(a, now), account_id: a.id, provider: a.provider, label: a.label, email: DEMO_P.hides(a) ? null : a.email, plan: a.plan, status: a.status, error: DEMO_P.hides(a) ? null : a.error,
         collected_at: iso(now - a.collAgo), last_ok_at: a.never ? null : iso(now - (a.lastOkAgo || a.collAgo)), stale: a.stale && a.enabled, enabled: a.enabled, agent_version: "0.1.0", windows: a.windows,
         reset_credits: a.credits ? { available: a.credits.length, expires_at: a.credits.map(d => iso(now + d * DAY + 3 * HR)) } : undefined })) };

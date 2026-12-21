@@ -56,7 +56,6 @@ const bdDH = ms => { const m = Math.max(0, Math.floor(ms / MIN)), d = Math.floor
 const bdCd = ms => (ms >= DAY_MS ? bdDH(ms) : fmtCountdown(ms));
 /* "1:42": time left of a 5-hour window */
 const bdHM = ms => { const m = Math.max(0, Math.ceil(ms / MIN)); return Math.floor(m / 60) + ":" + pad2(m % 60); };
-const bdDate = ms => { const d = new Date(ms); return t("bd_date", d.getMonth() + 1 + "/" + d.getDate(), t("bd_wd").split(",")[d.getDay()]); };
 /* text of an element that follows the clock (data-at, data-k) */
 function bdTime(e, now) {
   const at = Number(e.getAttribute("data-at")), k = e.getAttribute("data-k"), left = at - now;
@@ -207,12 +206,12 @@ function boardDetailFill() {
 
 /* ---- the head and the summary ---- */
 function boardHead(L, now) {
+  /* only what a glance needs: no title line, legend, date or "updated" time (a failing hub shows its band) */
   const el = clear($("#bdHead")), mon = !isPerson();
-  const legend = h("span", { class: "bd-leg" }, mon ? null : h("span", null, h("i", { class: "k-me" }), t("lg_me")), h("span", null, h("i", { class: "k-ot" }), t("lg_other")), h("span", null, h("i", { class: "k-nr" }), t("bd_lg_near")));
-  el.append(h("div", { class: "bd-lg" }, brandEl(), h("span", { class: "bd-ttl" }, t("bd_title", L.length)),
+  el.append(h("div", { class: "bd-lg" }, brandEl(),
     BD.prov !== "all" ? h("span", { class: "bd-fl" }, provIcon(BD.prov), provName(BD.prov)) : null,
     BD.pages > 1 ? h("span", { class: "bd-pg" }, t("bd_page", BD.page + 1, BD.pages)) : null),
-  h("div", { class: "sp" }), legend, h("div", { class: "bd-ck" }, h("span", { class: "v", id: "bdClock" }), h("span", { class: "k", id: "bdUpd" })));
+  h("div", { class: "sp" }), h("div", { class: "bd-ck" }, h("span", { class: "v", id: "bdClock" })));
   /* summary: usable, in use (mine, other people), the next reset, accounts to fix */
   const n = s => L.filter(x => s.includes(x.st)).length, used = L.filter(x => x.a.use && x.a.use.length);
   const mine = used.filter(x => bdMine(x.a)).length, others = new Set(used.flatMap(x => x.a.use.filter(u => !u.me).map(u => u.id || u.name))).size;
@@ -230,9 +229,8 @@ function boardHead(L, now) {
 }
 /* texts that change with the clock only */
 function boardTexts(now) {
-  const c = $("#bdClock"), u = $("#bdUpd"), b = $("#bdBand");
+  const c = $("#bdClock"), b = $("#bdBand");
   if (c) setText(c, hms(now));
-  if (u) setText(u, bdDate(now) + " · " + (state.fetchedAt ? t("bd_upd", fmtAgo(now - state.fetchedAt)) : t("never")));
   for (const e of document.querySelectorAll("#board [data-at]")) setText(e, bdTime(e, now));
   if (state.failing) setText(b, state.data ? t("bd_down", fmtAgo(now - state.fetchedAt)) : t("bd_down_first"));
 }
@@ -248,10 +246,10 @@ function bdNeed(c, ns, band) {
 }
 /* The column count that gives the largest scale; between near equals, tiles closest to their design width.
    The scale never passes the screen's own (short side / 1080), so a few accounts keep the design size. */
-function bdFit(ns, vw, vh, band) {
+function bdFit(ns, vw, vh, band, only) {
   const cap = bdCap(vw, vh), most = Math.max(1, ...ns);
   let best = null;
-  for (let c = 1; c <= Math.min(16, Math.max(7, most)); c++) {
+  for (let c = only || 1; c <= (only || Math.min(16, Math.max(7, most))); c++) {
     const N = bdNeed(c, ns, band), u = Math.min(cap, vw / N.W, vh / N.H), tw = (vw - u * (2 * BDL.padX + BDL.tg * (c - 1))) / c, off = Math.abs(Math.log(tw / (BDL.tw * u)));
     if (!best || u > best.u * 1.005 || (u >= best.u * .995 && off < best.off)) best = { c, u, off };
   }
@@ -271,7 +269,17 @@ const bdSize = () => { let q = null; try { q = new URL(location.href).searchPara
 const bdFloor = (vw, vh) => { const f = bdFloor0(vw, vh), s = bdSize(); return s === "small" ? f : s === "large" ? Math.max(1, 1.2 * Math.min(vw, vh) / 1080) : Math.max(.8, f); };
 /* the largest scale: the screen's own (short side / 1080), and never below the floor for auto and large */
 const bdCap = (vw, vh) => { const c = Math.min(vw, vh) / 1080; return bdSize() === "small" ? c : Math.max(c, bdFloor(vw, vh)); };
-const BD_SECT = [["bd_s_open", "bd_s_open_s"], ["bd_s_wait", "bd_s_wait_s"], ["bd_s_more", null]];
+/* The columns an admin set for "auto" (settings: tiles in a row), at most: fewer where they would fall below the floor
+   on this screen's width, or where no section has that many tiles. null: as many as fit (0, or another size). */
+function bdCols(ns, vw, vh, band) {
+  const want = state.boardCols | 0;
+  if (want < 1 || bdSize() !== "auto") return null;
+  const fl = bdFloor(vw, vh);
+  let c = 1;
+  while (c < 16 && bdNeed(c + 1, [1, 0, 0], band).W * fl <= vw) c++;
+  return Math.max(1, Math.min(want, c, Math.max(...ns)));
+}
+const BD_SECT = ["bd_s_open", "bd_s_wait", "bd_s_more"];
 
 function renderBoard() {
   if (!BD.on) return;
@@ -291,7 +299,8 @@ function renderBoard() {
     boardDetailFill(); return;
   }
   const part = list => [0, 1, 2].map(g => list.filter(x => (x.g > 2 ? 2 : x.g) === g));
-  let show = L, fit = bdFit(part(L).map(s => s.length), vw, vh, band);
+  const cols = bdCols(part(L).map(s => s.length), vw, vh, band);
+  let show = L, fit = bdFit(part(L).map(s => s.length), vw, vh, band, cols);
   BD.pages = 1;
   /* Last resort, for very many accounts on a small screen: when even the narrowest tiles would fall below a readable
      size, the wall turns pages every 15 s (in the order of the list, the summary always counts everything). */
@@ -303,8 +312,8 @@ function renderBoard() {
     L.forEach((x, k) => { const r = pre[k].slice(); r[x.g > 2 ? 2 : x.g]++; pre.push(r); });
     const need = (i, j, c) => bdNeed(c, [0, 1, 2].map(s => pre[j][s] - pre[i][s]), band).H;
     let pf = null, cuts = null;
-    for (let c = 1; c <= 16; c++) {
-      if (bdNeed(c, [1, 0, 0], band).W * fl > vw) break;
+    for (let c = cols || 1; c <= (cols || 16); c++) {
+      if (bdNeed(c, [1, 0, 0], band).W * fl > vw && !cols) break;
       /* greedy: every page as full as it fits, at least two; a lone account at the end takes one from the page before */
       const cs = [0];
       let ok = true;
@@ -330,7 +339,7 @@ function renderBoard() {
   const sec = part(show), counts = part(L).map(s => s.length), fixN = L.filter(x => x.st === "fix").length;
   sec.forEach((list, i) => {
     if (!list.length) return;
-    const [k, ks] = BD_SECT[i], sub = i === 2 ? (fixN ? t("bd_s_more_s", fixN) : null) : t(ks);
+    const k = BD_SECT[i], sub = i === 2 && fixN ? t("bd_s_more_s", fixN) : null;
     box.append(h("section", { class: "bd-s s" + i, "aria-labelledby": "bdS" + i }, h("h2", { id: "bdS" + i }, t(k, counts[i]), sub ? h("span", null, " " + sub) : null),
       h("div", { class: "bd-t", role: "list" }, list.map(x => (i === 0 ? tileOpen(x, now) : i === 1 ? tileWait(x, now) : tileOther(x))))));
   });

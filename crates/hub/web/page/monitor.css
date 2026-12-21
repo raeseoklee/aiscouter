@@ -10,24 +10,13 @@
 /* head: logo, "모니터 · 계정 N개 한눈에 보기", legend, clock */
 .bd-h{flex:none;display:flex;align-items:center;gap:calc(var(--u)*24px);height:calc(var(--u)*48px);min-width:0;white-space:nowrap}
 .bd-lg{display:flex;align-items:center;gap:calc(var(--u)*12px) calc(var(--u)*16px);min-width:0;--brand-h:calc(var(--u)*32px)}
-.bd-ttl{font-size:calc(var(--u)*18px);color:var(--ink2);overflow:hidden;text-overflow:ellipsis}
 .bd-lg .brand{margin-right:calc(var(--u)*12px)}
 .bd-fl,.bd-pg{display:inline-flex;align-items:center;gap:calc(var(--u)*6px);height:calc(var(--u)*30px);padding:0 calc(var(--u)*12px);border-radius:999px;background:var(--chip);font-size:calc(var(--u)*15px);font-weight:600;color:var(--ink)}
 .bd-fl .pv{width:calc(var(--u)*16px);height:calc(var(--u)*16px)}
 .bd-pg{font-weight:500;color:var(--ink2)}
 .bd-h .sp{flex:1;min-width:0}
-.bd-leg{display:inline-flex;align-items:center;gap:calc(var(--u)*18px);font-size:calc(var(--u)*15px);color:var(--ink2)}
-.bd-leg>span{display:inline-flex;align-items:center;gap:calc(var(--u)*8px)}
-.bd-leg i{display:block;width:calc(var(--u)*16px);height:calc(var(--u)*16px);flex:none}
-.bd-leg .k-me{border:calc(var(--u)*3px) solid var(--accent);border-radius:calc(var(--u)*4px)}
-.bd-leg .k-ot{border-radius:50%;background:var(--av1)}
-.bd-leg .k-nr{height:calc(var(--u)*6px);border-radius:calc(var(--u)*3px);background:var(--warn)}
 .bd-ck{display:flex;flex-direction:column;align-items:flex-end;gap:calc(var(--u)*2px)}
 .bd-ck .v{font-size:calc(var(--u)*34px);font-weight:700;line-height:1}
-.bd-ck .k{font-size:calc(var(--u)*13px);color:var(--ink2)}
-/* narrow screens: the legend goes first, then the title */
-.bd-h.n1 .bd-leg,.bd-h.n2 .bd-ttl{display:none}
-
 /* summary: four cells */
 .bd-sum{flex:none;display:flex;gap:calc(var(--u)*14px);height:calc(var(--u)*68px)}
 .bd-c{flex:1;min-width:0;display:flex;align-items:baseline;gap:calc(var(--u)*12px);padding:calc(var(--u)*14px) calc(var(--u)*20px);border:1px solid var(--line);border-radius:calc(var(--u)*12px);background:var(--surface);white-space:nowrap;overflow:hidden}

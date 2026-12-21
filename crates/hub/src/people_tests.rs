@@ -673,6 +673,23 @@ async fn own_accounts_have_a_limit_and_say_nothing_about_others() {
 }
 
 #[tokio::test]
+async fn the_monitor_row_length_is_a_setting_everybody_receives() {
+    let (app, _) = app();
+    let mut a = set_up(&app).await;
+    assert_eq!(a.get(&app, "/api/v1/settings").await.1["board_columns"], 10, "the default");
+    assert_eq!(a.get(&app, "/api/v1/accounts").await.1["board_columns"], 10);
+    for bad in [-1, 17] {
+        assert_eq!(a.go(&app, "PATCH", "/api/v1/settings", json!({ "board_columns": bad })).await.1["code"], "invalid_limit");
+    }
+    let (c, v) = a.go(&app, "PATCH", "/api/v1/settings", json!({ "board_columns": 6 })).await;
+    assert_eq!((c, &v["board_columns"]), (StatusCode::OK, &json!(6)));
+    let (mut u, _) = join(&app, &mut a, "u@x.test", "user", json!([])).await;
+    assert_eq!(u.get(&app, "/api/v1/accounts").await.1["board_columns"], 6, "the wall of any viewer");
+    assert_eq!(u.go(&app, "PATCH", "/api/v1/settings", json!({ "board_columns": 3 })).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(a.go(&app, "PATCH", "/api/v1/settings", json!({ "board_columns": 0 })).await.1["board_columns"], 0, "0: as many as fit");
+}
+
+#[tokio::test]
 async fn the_mark_in_use() {
     let f = fixture();
     let item = json!({ "kind": "account", "id": "claude-01" }).to_string();

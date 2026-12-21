@@ -144,6 +144,9 @@ pub struct Settings {
     pub smtp: Option<Smtp>,
     /// Where Google Chat finds the icons; `None`: [`ICONS`], empty: no icons.
     pub icon_base: Option<String>,
+    /// Tiles in a row of the monitor wall in its "auto" size, at most: fewer
+    /// where the screen is too narrow to read them. 0: as many as fit.
+    pub board_columns: i64,
 }
 
 /// Public pictures with a fixed version. Chat fetches `claude-color.png` and
@@ -184,6 +187,7 @@ pub fn load(conn: &Connection) -> rusqlite::Result<Settings> {
         lang: get(conn, "lang", Lang::Ko)?,
         smtp: get(conn, "smtp", None)?,
         icon_base: get(conn, "icon_base", None)?,
+        board_columns: get(conn, "board_columns", 10)?,
     })
 }
 

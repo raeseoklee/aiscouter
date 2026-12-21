@@ -1135,7 +1135,7 @@ fn settings_json(c: &Connection, st: &AppState, conn: &gate::Conn) -> Did<Value>
         // With Docker Desktop all clients come from one address.
         "client_addresses_shared": st.reach.shared(&st.cfg, conn),
         "audit_days": s.audit_days, "public_url": s.public_url, "public_url_default": st.cfg.public_url, "language": s.lang,
-        "icon_base": s.icon_base, "icon_base_default": settings::ICONS,
+        "icon_base": s.icon_base, "icon_base_default": settings::ICONS, "board_columns": s.board_columns,
         "smtp": smtp.transpose()?, "notice_defaults": alerts::defaults(c)?.as_default(),
     }))
 }
@@ -1169,6 +1169,7 @@ struct Change {
     #[serde(default, deserialize_with = "given")]
     smtp_password: Option<Option<String>>,
     notice_defaults: Option<alerts::Plan>,
+    board_columns: Option<i64>,
 }
 
 pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Caller>, b: Bytes) -> Reply {
@@ -1176,7 +1177,7 @@ pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Ca
     if let Some(t) = &b.use_times {
         t.check().map_err(time_error)?;
     }
-    if b.own_account_limit.is_some_and(|n| !(0..=500).contains(&n)) || b.group_account_limit.is_some_and(|n| !(0..=1000).contains(&n)) || b.auto_inuse_minutes.is_some_and(|n| !(5..=240).contains(&n)) || b.auto_inuse_max_hours.is_some_and(|n| !(1..=24).contains(&n)) {
+    if b.own_account_limit.is_some_and(|n| !(0..=500).contains(&n)) || b.group_account_limit.is_some_and(|n| !(0..=1000).contains(&n)) || b.auto_inuse_minutes.is_some_and(|n| !(5..=240).contains(&n)) || b.auto_inuse_max_hours.is_some_and(|n| !(1..=24).contains(&n)) || b.board_columns.is_some_and(|n| !(0..=16).contains(&n)) {
         return Err(refuse("invalid_limit"));
     }
     if b.audit_days.is_some_and(|n| !(7..=3650).contains(&n)) {
@@ -1223,6 +1224,10 @@ pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Ca
                 share::end_all(c)?;
             }
             log(if on { "share_all_on" } else { "share_all_off" }, &[])?;
+        }
+        if let Some(n) = b.board_columns.filter(|n| *n != old.board_columns) {
+            settings::set(c, "board_columns", &n)?;
+            log("board_columns", &[&n.to_string()])?;
         }
         if let Some(n) = b.audit_days.filter(|n| *n != old.audit_days) {
             settings::set(c, "audit_days", &n)?;

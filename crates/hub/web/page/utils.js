@@ -35,6 +35,7 @@ function sv(tag, attrs, ...kids) { const e = document.createElementNS(NS, tag); 
 function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); return e; }
 const ICONS = {
   alert: ["M12 4 3 19.5h18L12 4z", "M12 10v4.5", "M12 17.2h.01"],
+  install: ["M12 4v11", "M7.5 10.5 12 15l4.5-4.5", "M5 19.5h14"],
   lock: ["M6 11h12v9H6z", "M8.5 11V8a3.5 3.5 0 0 1 7 0v3"],
   xcircle: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M9 9l6 6", "M15 9l-6 6"],
   pause: ["M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z", "M10 9v6", "M14 9v6"],

@@ -345,8 +345,8 @@ const HELP_EN = {
             ["p", "Open \"My notices\" in your name menu. Changes apply right away."],
             ["ul", [
               "Notices for the accounts you added: what to report, from when, and where to send it. \"Different for one account\" sets one account apart.",
-              "Sent to: choose \"On the page\", \"Mail\" and any Google Chat webhooks you added. Mail can be chosen only after an admin has set up a mail server.",
-              "\"Get notices in Google Chat\": add up to 3 webhooks, then choose them under \"Sent to\".",
+              "Sent to: choose \"On the page\", \"Mail\" and any Google Chat, Slack or Microsoft Teams channels you added. Mail can be chosen only after an admin has set up a mail server.",
+              "\"Get notices in a chat\": add up to 3 webhooks of Google Chat, Slack or Microsoft Teams, then choose them under \"Sent to\".",
               "\"Notices about team accounts\": an admin decides who gets these. If you get them, \"Also by mail\" turns the mail copy on or off."
             ]],
             ["note", "You only get notices about accounts you can see. Paused accounts and accounts that were never logged in are not reported."]
@@ -646,8 +646,8 @@ const HELP_EN = {
         ["ul", [
           "Needs action: someone has to log in again, no new usage arrives, or Claude or Codex returns errors.",
           "Limits: weekly, 5-hour or per-model use reaches a threshold.",
-          "Sent to: \"All members of <group name>\", chosen members, and the Google Chat spaces admins allowed for this group.",
-          "\"Google Chat spaces you can use\" lists the allowed spaces. If there are none, ask an admin."
+          "Sent to: \"All members of <group name>\", chosen members, and the channels admins allowed for this group.",
+          "\"Channels you can use\" lists the allowed channels. If there are none, ask an admin."
         ]],
         ["see", "adm-notices", "Notice options in detail"]
       ]
@@ -901,7 +901,7 @@ const HELP_EN = {
               ["After that: % steps","A notice every N points (2 to 50), counted from the threshold."],
               ["After that: only once","One notice at the threshold."],
               ["Tell when it resets","A notice when an account that reached the threshold resets."],
-              ["Quiet hours","Between \"Start\" and \"End\", mail and Google Chat are held back and sent at the end. Action notices are sent right away even then."]
+              ["Quiet hours","Between \"Start\" and \"End\", mail and chat notices are held back and sent at the end. Action notices are sent right away even then."]
             ]],
             ["p", "At 100%, a \"limit used up\" notice is sent once."]
           ]
@@ -911,7 +911,7 @@ const HELP_EN = {
           title: "Recipients",
           blocks: [
             ["ul", [
-              "\"Change recipients\" picks \"All admins\", chosen people, and Google Chat spaces or webhooks.",
+              "\"Change recipients\" picks \"All admins\", chosen people, and chat channels or webhooks.",
               "\"How people get it\" picks \"On the page\" and \"Mail\". Mail needs a mail server.",
               "People only get notices about accounts they can see.",
               "Each recipient can switch off the mail copy of team-account notices."
@@ -920,23 +920,25 @@ const HELP_EN = {
         },
         {
           id: "adm-channels",
-          title: "Where to send: Google Chat and webhooks",
+          title: "Where to send: Google Chat, Slack, Teams and webhooks",
           blocks: [
             ["p", "Add each place once under \"Where to send\"; then choose it as a recipient above."],
             ["ol", [
-              "In Google Chat, create a webhook: Space settings, Apps & integrations, Webhooks.",
-              "Press \"Add a Google Chat space\" and enter the \"Space name\" and \"Webhook address\".",
-              "To let group managers use this space, tick groups under \"Groups whose managers may send notices here\".",
+              "Create a webhook address in the service you use. How to do that is described below.",
+              "Press \"Add a channel\", choose the \"Kind\" and enter the \"Name\" and \"Webhook address\".",
+              "To let group managers use this channel, tick groups under \"Groups whose managers may send notices here\".",
               "Save, then press \"Send a test\". The outcome appears under \"Last result\"."
             ]],
             ["ul", [
-              "A Google Chat webhook address starts with https://chat.googleapis.com/v1/spaces/ and contains key and token.",
-              "\"Use a generic webhook instead of Google Chat\" sends JSON to any address, with the message in its text field. For private-network or http addresses, switch on \"Allow addresses in the private network (also http)\".",
+              "Google Chat: Space settings, Apps & integrations, Webhooks. The address starts with https://chat.googleapis.com/v1/spaces/ and contains key and token.",
+              "Slack: choose a channel under Incoming Webhooks in the settings of your Slack app. The address starts with https://hooks.slack.com/services/.",
+              "Microsoft Teams: use the template \"Send webhook alerts to a channel\" in the Workflows app, and allow \"Anyone\" to call it. The host of the address ends in api.powerplatform.com or logic.azure.com. Addresses of the old connectors (webhook.office.com) do not work.",
+              "\"Generic webhook\" sends JSON to any address, with the message in its text field. For private-network or http addresses, switch on \"Allow addresses in the private network (also http)\".",
               "The full webhook address cannot be shown again once saved. Enter it only to change it.",
-              "If a space does not take cards, the same content is sent as text, without icons.",
+              "If a Google Chat space does not take cards, the same content is sent as text, without icons.",
               "Failed sends are retried after 30 seconds, 2 minutes, 10 minutes, 1 hour and 3 hours."
             ]],
-            ["warn", "People in a chat space can read the names and usage of the team accounts sent there."]
+            ["warn", "People in a chat channel can read the names and usage of the team accounts sent there."]
           ]
         },
         {
@@ -1034,7 +1036,7 @@ const HELP_EN = {
           title: "Language and history",
           blocks: [
             ["term", [
-              ["Language of notices and mails","The language of what is sent by mail and Google Chat: 한국어 or English. Everybody picks the language of the page themselves."],
+              ["Language of notices and mails","The language of what is sent by mail and chat: 한국어 or English. Everybody picks the language of the page themselves."],
               ["Keep the history for","Older sign-ins and changes are removed. 7 to 3650 days, default 365."]
             ]]
           ]
@@ -1119,7 +1121,7 @@ const HELP_EN = {
           ["\"Not collecting\", \"Error\", \"The collector does not answer\"","Check on the server that the worker container is running, and that only one runs. If \"Another collector also sends usage\" appears, remove the old agent container right away."],
           ["\"Access from this address is not allowed.\"","The address is not in the allowed addresses. If no admin can get in, run docker compose run --rm tools reset-ranges on the server."],
           ["Mail is not sent","In the mail server settings, press \"Send a test mail\" and read the reason, such as \"the user name or password was refused\", \"the certificate could not be verified\" or \"the server does not offer STARTTLS\". Check the server, port, security and sender address. A server with a certificate from an in-house authority needs that authority added to the server configuration."],
-          ["Google Chat gets nothing","Press \"Send a test\" and read \"Last result\". Check that the webhook address starts with https://chat.googleapis.com/v1/spaces/ and that the webhook still exists in the space. After restoring a backup, the webhook address must be entered again. Also check that the space is chosen as a recipient."],
+          ["Google Chat, Slack or Teams gets nothing","Press \"Send a test\" and read \"Last result\". Check in the service that the webhook or the workflow still exists and is switched on. In Teams, \"Anyone\" has to be allowed to call the workflow. After restoring a backup, the webhook address must be entered again. Also check that the channel is chosen as a recipient."],
           ["No admin can sign in","On the server, run docker compose run --rm tools reset-link <email> and open the link it prints."]
         ]],
         ["see", "user-faq", "User troubleshooting"]

@@ -133,7 +133,15 @@ An item for the "in use" mark is named by `kind` and `id`; `account` is the only
 
 A notice plan (`PUT /notices/...`) is `{action: {on, after_min, daily_reminder, login, stopped, vendor, worker, to}, usage: {on, windows: {weekly, five_hour, model_weekly}, reset, to}, quiet: {on, from, to}}`. A window is `{on, threshold, repeat, every}` with `threshold` 50 to 100 and `repeat` `every_1`, `once` or `every_n` (then `every` 2 to 50). `to` is `{channels, admins, people, groups, in_app, mail}`. Missing fields get their defaults.
 
-Settings: `icon_base` is the folder Google Chat takes the icons from: `null` for `icon_base_default`, `""` for no icons, otherwise an `https` address (422 `invalid_icon_base`). A Google Chat channel has `plain_text: true` when its space refused a card and gets text.
+Settings: `icon_base` is the folder Google Chat takes the icons from: `null` for `icon_base_default`, `""` for no icons, otherwise an `https` address (422 `invalid_icon_base`). A channel is added with `POST .../channels` `{kind, name, url, allow_private?}`. `kind` is `google_chat`, `slack`, `teams` or `generic` (`generic` and `allow_private` only for channels of the installation). The address has to be one of the service, over `https`; otherwise the answer is 422:
+
+| `kind` | Address | Code |
+|---|---|---|
+| `google_chat` | `https://chat.googleapis.com/v1/spaces/...` with `key` and `token` | `invalid_chat_url` |
+| `slack` | `https://hooks.slack.com/services/T.../B.../...` (or `hooks.slack-gov.com`) | `invalid_slack_url` |
+| `teams` | An address of the Teams app Workflows, under `api.powerplatform.com`, `logic.azure.com` or their national clouds, with `sig` | `invalid_teams_url` |
+
+Slack receives Block Kit blocks with a fallback `text`, Teams a message with an Adaptive Card. Addresses are never given back; `url_hint` has the host only. A Google Chat channel has `plain_text: true` when its space refused a card and gets text.
 
 `GET /settings/ranges` answers `{ranges, own_address, told_apart, reason, front_configured, direct: {count, last_at} | null, seen: [{address, last_at, browsers, shared}], refused: {since, total, last: [{address, count, last_at}]}}`. `told_apart` is `yes` (`reason`: `front`, `native`, `seen`), `no` (`gateway`, `one_address`) or `unknown` (`one_browser`). `direct` counts requests of the last day that were accepted past a configured `aiscouter-front`. `PUT` replaces the list and answers the same. An empty list lets everybody in. Errors: 422 `invalid_ranges` with `lines: [{index, code}]` (`invalid_range`, `invalid_prefix`, `invalid_note`, `duplicate`, `too_many`), 409 `own_address_outside` with `address`, 409 `addresses_unclear`. From an address that is not allowed every route answers 403 `address_refused`.
 

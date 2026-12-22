@@ -105,7 +105,7 @@ function tmNotify() {
     save: fn => { fn(); teamRender(); putPlan("/api/v1/" + tmUrl("/notices"), () => TM.plan.plan, r => { TM.plan = r; teamRender(true); }, teamLoad); } };
   const diff = D.accounts.filter(a => a.off || a.windows);
   return [head(t("tm_notify_h", G.name), t("tm_notify_p")), h("div", { class: "a-nfw" }, noticeForm(o)), diff.length ? h("p", { class: "quiet" }, t("nf_diff", diff.map(a => a.label).join(", "))) : null,
-    card("a-pad", cardHead(t("tm_ch_h"), t(D.channels.length ? "tm_ch_p" : "tm_ch0")), D.channels.length ? h("ul", { class: "a-chl" }, D.channels.map(c => h("li", null, h("b", null, c.name), h("span", { class: "tag" }, t(c.kind === "google_chat" ? "n_g" : "n_gen"))))) : null)];
+    card("a-pad", cardHead(t("tm_ch_h"), t(D.channels.length ? "tm_ch_p" : "tm_ch0")), D.channels.length ? h("ul", { class: "a-chl" }, D.channels.map(c => h("li", null, h("b", null, c.name), h("span", { class: "tag" }, kindName(c))))) : null)];
 }
 
 /* ---- the log: entries about the group ---- */

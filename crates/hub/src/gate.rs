@@ -379,6 +379,8 @@ pub fn refuse(code: &'static str) -> Response {
         "too_many_sends" => (S::TOO_MANY_REQUESTS, "too many messages; try again later"),
         "too_many_accounts" => (S::INSUFFICIENT_STORAGE, "account limit reached (AISCOUTER_MAX_ACCOUNTS)"),
         "invalid_body" => (S::UNPROCESSABLE_ENTITY, "invalid body"),
+        "invalid_slack_url" => (S::UNPROCESSABLE_ENTITY, "a Slack webhook looks like https://hooks.slack.com/services/T.../B.../..."),
+        "invalid_teams_url" => (S::UNPROCESSABLE_ENTITY, "a Teams Workflows webhook is an https address under api.powerplatform.com or logic.azure.com with /workflows/, /triggers/ and sig="),
         "internal" | "no_random" => (S::INTERNAL_SERVER_ERROR, "internal error"),
         other => (S::UNPROCESSABLE_ENTITY, other),
     };

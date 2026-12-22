@@ -82,6 +82,7 @@ Other settings an admin changes on the page, with the default and the allowed ra
 - How many team accounts one group may have: 50 (0 to 1000).
 - The times of the "in use" mark: it switches off after 3 hours, each "Extend" adds 3 hours, and it lasts at most 12 hours from switching on, extensions included (or without a limit). Each time is 10 minutes to 24 hours, and neither of the first two may be longer than the longest time. A single team account can have its own times, or no mark at all. A change applies from the next switch-on or extension.
 - How long an automatic in-use mark lasts after the last report: 30 minutes (5 to 240), and the longest automatic run: 12 hours (1 to 24). See [Automatic in-use](auto-inuse.md).
+- Showing when a limit is expected to run out: on. Off, it disappears from every page and from the API.
 - How long the log of changes is kept: 365 days (7 to 3650).
 - The language of notices: Korean or English.
 

@@ -151,6 +151,8 @@ pub struct Settings {
     /// LiteLLM key. Only an admin sets it, so that nobody else can point the
     /// collector at an address inside the network.
     pub litellm_url: Option<String>,
+    /// Show when a limit is expected to run out.
+    pub forecast: bool,
 }
 
 /// Public pictures with a fixed version. Chat fetches `claude-color.png` and
@@ -193,6 +195,7 @@ pub fn load(conn: &Connection) -> rusqlite::Result<Settings> {
         icon_base: get(conn, "icon_base", None)?,
         board_columns: get(conn, "board_columns", 10)?,
         litellm_url: get(conn, "litellm_url", None)?,
+        forecast: get(conn, "forecast", true)?,
     })
 }
 

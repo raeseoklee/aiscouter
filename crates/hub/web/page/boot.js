@@ -18,7 +18,7 @@ async function loadAccounts(manual) {
     const [me, j] = await Promise.all([apiGet("/api/v1/me"), apiGet("/api/v1/accounts"), BD.on ? null : loadLoginCfg()]); /* no login controls on the wall */
     if (who !== meKey() || !applyMe(me)) { accLoading = false; btn.classList.remove("spin"); return; } /* somebody else is looking by now, or may see other things */
     state.data = { accounts: (j.accounts || []).map(norm) };
-    state.fetchedAt = Date.now(); state.failing = false; state.build = j.page_build; state.exported = j.exported_at || null; state.boardCols = Number.isInteger(j.board_columns) ? j.board_columns : 0;
+    state.fetchedAt = Date.now(); state.failing = false; state.build = j.page_build; state.exported = j.exported_at || null; state.forecast = j.forecast !== false; state.boardCols = Number.isInteger(j.board_columns) ? j.board_columns : 0;
     renderData();
     if (!BD.on && !discovered) { discovered = true; lgDiscover(); }
     boardReload();

@@ -1135,7 +1135,7 @@ fn settings_json(c: &Connection, st: &AppState, conn: &gate::Conn) -> Did<Value>
         // With Docker Desktop all clients come from one address.
         "client_addresses_shared": st.reach.shared(&st.cfg, conn),
         "audit_days": s.audit_days, "public_url": s.public_url, "public_url_default": st.cfg.public_url, "language": s.lang,
-        "icon_base": s.icon_base, "icon_base_default": settings::ICONS, "board_columns": s.board_columns, "litellm_url": s.litellm_url,
+        "icon_base": s.icon_base, "icon_base_default": settings::ICONS, "board_columns": s.board_columns, "litellm_url": s.litellm_url, "forecast": s.forecast,
         "smtp": smtp.transpose()?, "notice_defaults": alerts::defaults(c)?.as_default(),
     }))
 }
@@ -1170,6 +1170,7 @@ struct Change {
     smtp_password: Option<Option<String>>,
     notice_defaults: Option<alerts::Plan>,
     board_columns: Option<i64>,
+    forecast: Option<bool>,
     #[serde(default, deserialize_with = "given")]
     litellm_url: Option<Option<String>>,
 }
@@ -1231,6 +1232,10 @@ pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Ca
         if let Some(n) = b.board_columns.filter(|n| *n != old.board_columns) {
             settings::set(c, "board_columns", &n)?;
             log("board_columns", &[&n.to_string()])?;
+        }
+        if let Some(on) = b.forecast.filter(|on| *on != old.forecast) {
+            settings::set(c, "forecast", &on)?;
+            log(if on { "forecast_on" } else { "forecast_off" }, &[])?;
         }
         if let Some(u) = litellm.filter(|u| *u != old.litellm_url) {
             settings::set(c, "litellm_url", &u)?;

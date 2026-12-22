@@ -18,11 +18,11 @@ function outPair(w, f5, now, old) {
 }
 /* the sentence under the chart of an opened account */
 function projection(a, w, pts, now) {
-  if (problemOf(a) || isPaused(a) || !futureReset(w, now)) return null;
+  if (state.forecast === false || problemOf(a) || isPaused(a) || !futureReset(w, now)) return null;
   if (w.used >= 100) return t("proj_full");
   const at = outAt(w, now);
   if (at != null) return at - now < 10 * MIN ? t("proj_soon") : t("proj_hit", outClock(at, now));
   /* too little to go by: say nothing rather than "it lasts" */
-  const from = now - (w.kind === "five_hour" ? HOUR : DAY_MS);
-  return pts.filter(p => p.t >= from).length < 3 ? null : t("proj_none");
+  let i = pts.length - 1; while (i > 0 && pts[i].u >= pts[i - 1].u - 1) i--;
+  return i < 0 || pts.length - i < 3 || pts[i].t > now - (w.kind === "five_hour" ? HOUR / 2 : DAY_MS) ? null : t("proj_none");
 }

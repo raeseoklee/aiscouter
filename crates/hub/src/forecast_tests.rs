@@ -13,7 +13,8 @@ async fn windows(f: &crate::access_tests::Fix) -> Value {
     v["accounts"].as_array().unwrap().iter().find(|a| a["account_id"] == "codex-01").unwrap()["windows"].clone()
 }
 
-/// Three windows that climb 10 points in 20 minutes up to `used`.
+/// Windows that climb 10 points in 20 minutes up to `used`, on record for more
+/// than a day.
 fn climb(f: &crate::access_tests::Fix, used: f64, status: &str, collected_ago: i64) {
     let now = now_ts();
     with_db_now(&f.st, |c| {
@@ -28,6 +29,7 @@ fn climb(f: &crate::access_tests::Fix, used: f64, status: &str, collected_ago: i
             rusqlite::params![serde_json::to_string(&w).unwrap(), status, now - collected_ago],
         )?;
         for k in ["five_hour", "weekly", "budget", "weekly_model:x"] {
+            c.execute("INSERT INTO samples VALUES ('codex-01', ?1, ?2, ?3, NULL)", rusqlite::params![k, now - if k == "five_hour" { 1860 } else { 86_460 }, used - 11.0])?;
             for i in 0..3 {
                 c.execute("INSERT INTO samples VALUES ('codex-01', ?1, ?2, ?3, NULL)", rusqlite::params![k, now - 600 * i, used - 5.0 * i as f64])?;
             }
@@ -54,4 +56,21 @@ async fn windows_carry_the_moment_they_run_out() {
     with_db_now(&f.st, |c| Ok(c.execute("UPDATE managed SET enabled = 0 WHERE account_id = 'codex-01'", [])?));
     let w = windows(&f).await;
     assert!(!has(&w, "weekly"), "paused: {w}");
+}
+
+#[tokio::test]
+async fn a_young_window_has_none_and_an_admin_can_switch_it_off() {
+    let f = fixture();
+    let any = |w: &Value| w.as_array().unwrap().iter().any(|x| x.get("runs_out_at").is_some());
+    climb(&f, 70.0, "ok", 0);
+    assert!(any(&windows(&f).await));
+    let set = |v: &'static str| f.go("admin", "PATCH", "/api/v1/settings", v);
+    let (c, v) = set(r#"{"forecast":false}"#).await;
+    assert_eq!((c, &v["forecast"]), (StatusCode::OK, &Value::Bool(false)));
+    assert!(!any(&windows(&f).await), "switched off");
+    assert_eq!(f.go("admin", "GET", "/api/v1/accounts", "").await.1["forecast"], false);
+    set(r#"{"forecast":true}"#).await;
+    assert!(any(&windows(&f).await), "and on again");
+    with_db_now(&f.st, |c| Ok(c.execute("DELETE FROM samples WHERE account_id = 'codex-01' AND t < ?1", [now_ts() - 1500])?));
+    assert!(!any(&windows(&f).await), "25 minutes on record");
 }

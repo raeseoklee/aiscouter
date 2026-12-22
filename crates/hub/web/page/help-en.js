@@ -67,7 +67,7 @@ const HELP_EN = {
               ["Reset credit","How many reset credits a Codex account has, and when they expire. This is information only; use a credit in Codex itself."]
             ]],
             ["p", "When an account looks set to run out before its reset at the current rate, the expected time is shown under the bar, for example \"Out ~16:40\". In monitor mode it is beside the reset time."],
-            ["p", "The expected time comes from recent use: the last hour for the 5-hour limit, the last 24 hours for the weekly limit. It moves when the pace changes. Nothing is shown when there are too few records, or when the limit should last until the reset."],
+            ["p", "The expected time comes from recent use: the last hour for the 5-hour limit, the last 24 hours for the weekly limit and the limit of an API key. Nothing is shown while the records since the reset are shorter than that (under 30 minutes for the 5-hour limit, under 24 hours for the others). It moves when the pace changes. Nothing is shown when there are too few records, or when the limit should last until the reset."],
             ["p", "An opened account shows its \"Weekly pace\" and tells you whether the limit is reached before the reset at the current rate."]
           ]
         },
@@ -1012,6 +1012,13 @@ const HELP_EN = {
               "A change applies from the next switch-on or extension. People already marked keep their end time.",
               "To give one account its own times, open it under \"Team accounts\" and use its \"In use\" mark settings."
             ]]
+          ]
+        },
+        {
+          id: "set-forecast",
+          title: "Forecast",
+          blocks: [
+            ["p", "Switch \"Show when a limit runs out\" off and the expected times disappear for everybody: in the list, the cards, monitor mode and opened accounts. It is on by default. The switch works at once."]
           ]
         },
         {

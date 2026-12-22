@@ -427,7 +427,7 @@ function chatMsg(m) {
 }
 
 /* ---- settings: every value on one page, in cards, with links to each card at the top ---- */
-const SET_SECS = ["use", "limit", "access", "api", "start", "board", "lang", "mail"];
+const SET_SECS = ["use", "forecast", "limit", "access", "api", "start", "board", "lang", "mail"];
 function admSet() {
   const s = ADM.d.settings, own = S().filter(a => a.use.own_times && a.use.enabled), dirty = () => { ADM.dirty = true; };
   const sec = (k, title, text, rows, foot) => h("section", { class: "a-card a-ss", id: "ss-" + k, "aria-labelledby": "ssh-" + k, on: { input: dirty } }, h("div", { class: "a-ssb" }, h("div", { class: "a-ssl" }, h("h2", { id: "ssh-" + k }, title), text ? h("p", null, text) : null), h("div", { class: "a-ssr" }, rows)), foot || null);
@@ -462,10 +462,12 @@ function admSet() {
   /* 3b. where LiteLLM runs */
   const lu = h("input", { class: "in", type: "url", id: "seLite", value: s.litellm_url || "", placeholder: "https://litellm.example.com", autocomplete: "off", spellcheck: "false", "data-f": "set-litellm_url" });
   const goApi = async () => { const v = lu.value.trim(); if (v && !/^https?:\/\/[^\s?#@]+$/i.test(v)) { lu.focus(); return t("er_invalid_service_url"); } const e = await patch("api", { litellm_url: v || null }); if (!e) loadLoginCfg(); return e; };
-  const name = { api: "ss_api", use: "ss_use", limit: "ss_limit", access: "ss_access", start: "st_h", board: "ss_board", lang: "ss_lang", mail: "ss_mail" };
+  const fcs = tgl(s.forecast, t("fo_h"), on => admDo(() => api("PATCH", "settings", { forecast: on })), "sfc");
+  const name = { forecast: "ss_fo", api: "ss_api", use: "ss_use", limit: "ss_limit", access: "ss_access", start: "st_h", board: "ss_board", lang: "ss_lang", mail: "ss_mail" };
   const go = k => { ADM.setAt = k; const e = $("#ss-" + k); if (e) { e.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" }); e.setAttribute("tabindex", "-1"); e.focus({ preventScroll: true }); } for (const b of document.querySelectorAll(".a-stabs button")) b.setAttribute("aria-current", b.dataset.k === k ? "true" : "false"); const tb = $('.a-stabs button[data-k="' + k + '"]'); rowShow(tb && tb.parentElement, tb); };
   return [head(t("s_set"), t("set_sub")), h("nav", { class: "a-stabs", "aria-label": t("set_nav") }, SET_SECS.map(k => h("button", { type: "button", "data-k": k, "data-f": "st:" + k, "aria-current": ADM.setAt === k ? "true" : "false", on: { click: () => go(k) } }, t(name[k])))),
     sec("use", t("ss_use"), t("se_p"), [U.rows, srow(t("s_ai"), t("s_ai_d"), ai.el, ai.i.id), srow(t("s_ai2"), t("s_ai2_d"), ai2.el, ai2.i.id), h("p", { class: "quiet a-sm" }, t("se_when")), own.length ? h("p", { class: "quiet a-sm" }, t("se_diff", own.map(a => a.label).join(", "))) : null], saveFoot("use", goUse)),
+    sec("forecast", t("ss_fo"), t("ss_fo_p"), [srow(t("fo_h"), t("fo_p"), fcs)]),
     sec("limit", t("ss_limit"), t("ss_limit_p"), [srow(t("ol_h"), t("ol_p"), ol.el, ol.i.id), srow(t("gl_h"), t("gl_p"), gl.el, gl.i.id), srow(t("sa_on"), t("sa_p"), share)], saveFoot("limit", goLim)),
     sec("access", t("ss_access"), t("ss_access_p"), [h("div", { class: "a-sr a-col a-rgw" }, rangesForm()), srow(t("ad_h"), null, [url, h("small", { class: "quiet" }, t("ad_p") + (s.public_url_default ? " " + t("ad_def", s.public_url_default) : ""))], "seUrl", true), sv0], saveFoot("access", goAcc)),
     sec("api", t("ss_api"), t("ss_api_p"), [srow(t("lu_h"), null, [lu, h("small", { class: "quiet" }, t("lu_p")), /^http:/i.test(s.litellm_url || "") ? h("small", { class: "bad" }, t("lu_http")) : null], "seLite", true)], saveFoot("api", goApi)),

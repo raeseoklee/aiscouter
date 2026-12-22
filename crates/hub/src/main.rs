@@ -587,7 +587,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
     let now = now_ts();
     let stale = st.cfg.stale_secs;
     let states = st.login.login_states(Instant::now());
-    let (shown, exported, columns) = with_db(&st, move |db| {
+    let (shown, exported, (columns, forecast)) = with_db(&st, move |db| {
         let rows: std::collections::HashMap<String, registry::Managed> = registry::living(db)?.into_iter().map(|m| (m.account_id.clone(), m)).collect();
         let names: std::collections::HashMap<String, String> = people::all(db)?.into_iter().map(|p| (p.id, p.name)).collect();
         let (viewer, me) = match &c.who {
@@ -607,7 +607,8 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
         let groups = people::group_names(db)?;
         let mut uses = inuse::current(db, ACCOUNT, now)?;
         let rules = inuse::all_rules(db, ACCOUNT)?;
-        let default = inuse::Rules { enabled: true, times: settings::load(db)?.use_times, own: false };
+        let set = settings::load(db)?;
+        let default = inuse::Rules { enabled: true, times: set.use_times, own: false };
         let watched = match &c.who {
             Who::Person(p) => Some(aiscouter_hub::watches::ids(db, &p.id)?),
             _ => None,
@@ -637,7 +638,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
             let r = rules.get(id).unwrap_or(&default);
             let clears = me && ((mine) || (shared && m.group_id.as_deref().is_some_and(|g| c.sight.manages_group(g))));
             let in_use = if markable { people_api::use_json(&c, r, &uses.remove(id).unwrap_or_default(), clears) } else { serde_json::Value::Null };
-            let soon = aiscouter_hub::forecast::of(db, &a, now)?;
+            let soon = if set.forecast { aiscouter_hub::forecast::of(db, &a, now)? } else { vec![] };
             let shown = Shown {
                 shared,
                 group: m.group_id.as_ref().filter(|_| shared).map(|g| serde_json::json!({ "id": g, "name": groups.get(g) })),
@@ -655,7 +656,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
             aiscouter_hub::forecast::mark(&mut v, &soon);
             out.push(v);
         }
-        Ok((out, registry::exported_at(db)?, settings::load(db)?.board_columns))
+        Ok((out, registry::exported_at(db)?, (set.board_columns, set.forecast)))
     })
     .await?;
     let mut v = serde_json::json!({
@@ -664,6 +665,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
         "accounts": shown,
         "page_build": page_build(),
         "board_columns": columns,
+        "forecast": forecast,
     });
     if let Some(t) = exported {
         v["exported_at"] = fmt_ts(t).into();

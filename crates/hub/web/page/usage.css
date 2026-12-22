@@ -1,0 +1,6 @@
+/* the forecast under a bar, on a wall tile and in its dialog */
+.runs{font-size:var(--t-xs);font-weight:600;color:var(--warn);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.runs2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;min-width:0}
+.runs2 .runs{font-size:var(--t-s)}
+.mt-r .runs,.mt-5 .runs{flex:none;font-size:inherit}
+.mt-r:has(.runs){gap:calc(var(--u)*4px);font-size:calc(var(--u)*12px)}

@@ -103,13 +103,13 @@ function tileOpen(x, now) {
   let f5;
   if (w === five) f5 = h("span", { class: "v" }, "");
   else if (!five) f5 = h("span", { class: "v" }, t("bd_na"));
-  else { const u5 = effUsed(five, now), r5 = futureReset(five, now); f5 = !u5 ? h("span", { class: "v" }, t("bd_idle")) : r5 ? bdTimed("v", r5, "f5", now, { "data-p": pct(u5) }) : h("span", { class: "v" }, pct(u5)); }
+  else { const u5 = effUsed(five, now), r5 = futureReset(five, now); f5 = !u5 ? h("span", { class: "v" }, t("bd_idle")) : outAt(five, now) != null ? h("span", { class: "v" }, pct(u5) + " · ", outEl(five, now)) : r5 ? bdTimed("v", r5, "f5", now, { "data-p": pct(u5) }) : h("span", { class: "v" }, pct(u5)); }
   const u5 = five && w !== five ? effUsed(five, now) || 0 : 0;
   return bdTile(x, "bd-ta" + (near ? " near" : ""), now, [
     h("div", { class: "mt-h" }, h("h3", { class: "mt-n" + (a.mine ? " own-n" : "") }, x.name), bdSub(a)),
     h("div", { class: "mt-v" }, h("span", { class: "mt-p" }, fmtNum(u) + "%"), h("span", { class: "mt-k" }, t(w === five ? "w5" : "wk"))),
     bdBar("mt-b", u, near),
-    h("div", { class: "mt-r" }, h("span", { class: "at" }, t("bd_reset") + " ", h("b", null, wr ? fmtWhen(wr) : "-")), wr ? bdTimed("left", wr, "left", now) : null),
+    h("div", { class: "mt-r" }, h("span", { class: "at" }, t("bd_reset") + " ", h("b", null, wr ? fmtWhen(wr) : "-")), outEl(w, now) || (wr ? bdTimed("left", wr, "left", now) : null)),
     h("div", { class: "mt-5" }, h("span", { class: "k" }, t("w5")), bdBar("bd-b5", u5, u5 >= 90), f5),
     h("div", { class: "mt-u" }, bdUses(a), bdAct(a, x.name))]);
 }
@@ -195,7 +195,7 @@ function boardDetailFill() {
   const st = boardState(a, now), wait = st === "spent" || st === "rate", w = boardMain(a), o = openAt(a, now), wr = futureReset(w, now);
   const ae = document.activeElement, fk = ae && d.body.contains(ae) ? ae.getAttribute("data-f") : null;
   const line = wait ? [t(st === "rate" ? "sh_rate" : "spent"), o ? t("bd_opens_at", fmtWhen(o)) + " (" + bdCd(o - now) + ")" : t("bd_unknown")]
-    : w ? [t(w === a.five ? "w5" : "wk") + " " + pct(effUsed(w, now)), wr ? t("bd_reset") + " " + fmtWhen(wr) + " (" + t("us_left", bdDH(wr - now)) + ")" : null] : [];
+    : w ? [t(w === a.five ? "w5" : "wk") + " " + pct(effUsed(w, now)), wr ? t("bd_reset") + " " + fmtWhen(wr) + " (" + t("us_left", bdDH(wr - now)) + ")" : null, outText(w, now)] : [];
   const btns = canUse(a) ? useBtns(a) : [], wb = wait ? watchBtn(a) : null;
   clear(d.body).append(
     h("div", { class: "dlg-h" }, h("h2", { id: "bdDT" }, provIcon(a.provider), boardName(a)), h("p", null, [provName(a.provider), planText(a)].filter(Boolean).concat(line.filter(Boolean)).join(" · "))),

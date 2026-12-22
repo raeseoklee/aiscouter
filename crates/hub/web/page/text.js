@@ -1,7 +1,7 @@
 /* ---------- 2. text ---------- */
 const T = {
   ko: {
-    lg_err_gone: "이 로그인은 끝났습니다. 다시 시작하세요.", lg_pw_bad: "비밀번호가 맞지 않습니다. 다시 입력하세요.", unit_d: "일", unit_h: "시간", unit_m: "분", unit_s: "초", ago: "{0} 전", just_now: "방금", lg_err_locked: "잠금 시간이 지났습니다. 비밀번호를 다시 입력하세요.", lg_err_cap: "동시에 {0}개까지만 로그인할 수 있습니다. 하나를 끝낸 뒤 다시 시도하세요.", lg_err_gw: "로그인 서버가 꺼져 있습니다. 관리자에게 알리세요.", lg_err_throttle: "시도가 너무 많습니다. 잠시 후 다시 시도하세요.", proj_hit: "지금 속도라면 {0}에 한도에 닿습니다.", proj_none: "지금 속도라면 초기화 전에 한도에 닿지 않습니다.", proj_full: "이미 한도를 다 썼습니다.", dir_asc: "오름차순", dir_desc: "내림차순", reset_in: "초기화까지", cd_days: "{0}일 ",
+    lg_err_gone: "이 로그인은 끝났습니다. 다시 시작하세요.", lg_pw_bad: "비밀번호가 맞지 않습니다. 다시 입력하세요.", unit_d: "일", unit_h: "시간", unit_m: "분", unit_s: "초", ago: "{0} 전", just_now: "방금", lg_err_locked: "잠금 시간이 지났습니다. 비밀번호를 다시 입력하세요.", lg_err_cap: "동시에 {0}개까지만 로그인할 수 있습니다. 하나를 끝낸 뒤 다시 시도하세요.", lg_err_gw: "로그인 서버가 꺼져 있습니다. 관리자에게 알리세요.", lg_err_throttle: "시도가 너무 많습니다. 잠시 후 다시 시도하세요.", proj_none: "지금 속도라면 초기화 전에 한도에 닿지 않습니다.", proj_full: "이미 한도를 다 썼습니다.", dir_asc: "오름차순", dir_desc: "내림차순", reset_in: "초기화까지", cd_days: "{0}일 ",
     refresh: "새로고침", updated: "{0} 업데이트", never: "받은 데이터 없음", theme_light: "밝게", theme_dark: "어둡게", lang: "English", loading: "불러오는 중…",
     api_down: "허브에 연결할 수 없습니다. 마지막 데이터: {0}. 네트워크 연결을 확인하세요. 연결되면 자동으로 갱신됩니다.",
     api_down_first: "허브에 연결할 수 없습니다. 네트워크 연결과 허브 실행 상태를 확인하세요.",
@@ -51,7 +51,7 @@ const T = {
     ac_e_max: "계정을 더 추가할 수 없습니다. 허브의 최대 계정 수(AISCOUTER_MAX_ACCOUNTS)에 도달했습니다.", ac_e_label: "쓸 수 없는 문자가 들어 있습니다.", ac_e_empty: "이름을 입력하세요.", ac_e_gone: "이미 삭제된 계정입니다.",
   },
   en: {
-    lg_err_gone: "This login has ended. Start it again.", lg_pw_bad: "That password is not right. Try again.", unit_d: "d", unit_h: "h", unit_m: "m", unit_s: "s", ago: "{0} ago", just_now: "just now", lg_err_locked: "The unlock time has passed. Enter the password again.", lg_err_cap: "Only {0} logins can run at once. Finish one, then try again.", lg_err_gw: "The login server is off. Tell the administrator.", lg_err_throttle: "Too many attempts. Try again later.", proj_hit: "At this rate the limit is reached {0}.", proj_none: "At this rate it resets before the limit is reached.", proj_full: "The limit is used up.", dir_asc: "ascending", dir_desc: "descending", reset_in: "Resets in", cd_days: "{0}d ",
+    lg_err_gone: "This login has ended. Start it again.", lg_pw_bad: "That password is not right. Try again.", unit_d: "d", unit_h: "h", unit_m: "m", unit_s: "s", ago: "{0} ago", just_now: "just now", lg_err_locked: "The unlock time has passed. Enter the password again.", lg_err_cap: "Only {0} logins can run at once. Finish one, then try again.", lg_err_gw: "The login server is off. Tell the administrator.", lg_err_throttle: "Too many attempts. Try again later.", proj_none: "At this rate it resets before the limit is reached.", proj_full: "The limit is used up.", dir_asc: "ascending", dir_desc: "descending", reset_in: "Resets in", cd_days: "{0}d ",
     refresh: "Refresh", updated: "Updated {0}", never: "No data yet", theme_light: "Light", theme_dark: "Dark", lang: "한국어", loading: "Loading…",
     api_down: "Can't reach the hub. Showing what was received {0}. Check your network connection; the page updates by itself once it is back.",
     api_down_first: "Can't reach the hub. Check your network connection and that the hub is running.",

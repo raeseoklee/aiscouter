@@ -100,8 +100,8 @@ function barCell(w, now, five, old, fresh, card) {
   const g = h("div", { class: "gauge " + cls + (five ? " g5" : ""), "aria-hidden": "true" }, h("i", { style: { width: clamp(u, 0, 100) + "%" } }));
   const p = h("span", { class: "pct " + cls + (u === 0 && !old ? " zero" : "") }, full ? t("spent") : pct(u));
   const fr = futureReset(w, now), line = h("span", { class: "when" }, fr ? [cdNode(w.reset, now, true), " · " + fmtAt(w.reset)] : t(isIdle(w) ? "idle" : "reset_done"));
-  if (card) return h("div", { class: "bc" + (five ? " f5" : ""), title: old ? t("old_t") : null }, h("div", { class: "bh" }, h("span", { class: "lab" }, t(five ? "w5" : "wk")), p), g, line);
-  return h("div", { class: "bc" + (five ? " f5" : ""), title: old ? t("old_t") : null }, h("div", { class: "bl" }, g, p), line);
+  if (card) return h("div", { class: "bc" + (five ? " f5" : ""), title: old ? t("old_t") : null }, h("div", { class: "bh" }, h("span", { class: "lab" }, t(five ? "w5" : "wk")), p), g, line, outEl(w, now, old));
+  return h("div", { class: "bc" + (five ? " f5" : ""), title: old ? t("old_t") : null }, h("div", { class: "bl" }, g, p), line, outEl(w, now, old));
 }
 /* extra facts: the busiest per-model weekly window, usage-reset credits */
 function extraEl(a, now) { const m = modelEl(a, now, "mdl"), c = creditsOf(a, now); return m || c ? h("div", { class: "xt" }, m, c ? creditEl(c, now) : null) : null; }
@@ -274,7 +274,7 @@ function detailEl(a, now) {
   add(t("d_id"), a.account_id); add(t("d_agent"), a.agent_version);
   const chart = x => {
     const name = x.kind === "five_hour" ? t("w5") : x.kind === "weekly" ? t("wk") : modelName(x), slot = h("div", { class: "quiet" }, t("loading")), box = h("div", null, h("h4", null, name, h("span", null, t("d_hist"))), slot);
-    loadHistory(a.account_id, x.kind).then(pts => slot.replaceWith(h("div", null, lineChart(pts, name), h("div", { class: "proj" }, isIdle(x) ? t("proj_idle") : projection(pts, x, Date.now()))))).catch(() => { if (slot.isConnected) slot.textContent = t("d_fail"); });
+    loadHistory(a.account_id, x.kind).then(pts => slot.replaceWith(h("div", null, lineChart(pts, name), h("div", { class: "proj" }, isIdle(x) ? t("proj_idle") : projection(a, x, pts, Date.now()))))).catch(() => { if (slot.isConnected) slot.textContent = t("d_fail"); });
     return box;
   };
   return h("div", { class: "det", "data-for": a.account_id },
@@ -292,20 +292,6 @@ async function loadHistory(id, kind) {
   });
   state.hist.set(key, { at: 0, pending, pts: c ? c.pts : [] });
   try { return await pending; } catch (e) { state.hist.delete(key); throw e; }
-}
-function projection(pts, w, now) {
-  const isFive = w.kind === "five_hour", span = isFive ? 3600e3 : 864e5;
-  if (w.reset == null || w.reset <= now) return null;
-  const winStart = w.reset - (isFive ? 5 * 3600e3 : 7 * 864e5);
-  const sel = pts.filter(p => p.t >= now - span && p.t >= winStart && p.t <= now);
-  if (sel.length < 3) return null;
-  if (w.used >= 100) return t("proj_full");
-  const n = sel.length, mt = sel.reduce((s, p) => s + p.t, 0) / n, mu = sel.reduce((s, p) => s + p.u, 0) / n;
-  let num = 0, den = 0; for (const p of sel) { num += (p.t - mt) * (p.u - mu); den += (p.t - mt) * (p.t - mt); }
-  const slope = den ? num / den : 0; /* percent per ms */
-  if (slope <= 0) return t("proj_none");
-  const hit = now + (100 - w.used) / slope;
-  return hit < w.reset ? t("proj_hit", fmtClock(hit)) : t("proj_none");
 }
 function lineChart(pts, name) {
   return fit(W => {

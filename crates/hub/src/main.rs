@@ -48,6 +48,7 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/admin.css"),
     include_str!("../web/page/aux.css"),
     include_str!("../web/page/narrow.css"),
+    include_str!("../web/page/usage.css"),
     include_str!("../web/page/help.css"),
     include_str!("../web/page/body.html"),
     include_str!("../web/page/utils.js"),
@@ -56,12 +57,14 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/text-admin.js"),
     include_str!("../web/page/text-aux.js"),
     include_str!("../web/page/text-main.js"),
+    include_str!("../web/page/text-usage.js"),
     include_str!("../web/page/help-ko.js"),
     include_str!("../web/page/help-en.js"),
     include_str!("../web/page/api.js"),
     include_str!("../web/page/demo.js"),
     include_str!("../web/page/demo-people.js"),
     include_str!("../web/page/model.js"),
+    include_str!("../web/page/forecast.js"),
     include_str!("../web/page/list.js"),
     include_str!("../web/page/narrow.js"),
     include_str!("../web/page/facts.js"),
@@ -605,7 +608,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
         };
         // Not for a person who is known: no email addresses.
         let wall = c.is_guest();
-        let mut out = Vec::new();
+        let mut out: Vec<serde_json::Value> = Vec::new();
         for mut a in db::list_accounts(db, now, stale, fmt_ts)? {
             let Some(m) = rows.get(&a.snapshot.account_id).filter(|m| c.sight.sees(m)) else { continue };
             let id = &m.account_id;
@@ -628,7 +631,8 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
             let r = rules.get(id).unwrap_or(&default);
             let clears = me && ((mine) || (shared && m.group_id.as_deref().is_some_and(|g| c.sight.manages_group(g))));
             let in_use = if markable { people_api::use_json(&c, r, &uses.remove(id).unwrap_or_default(), clears) } else { serde_json::Value::Null };
-            out.push(Shown {
+            let soon = aiscouter_hub::forecast::of(db, &a, now)?;
+            let shown = Shown {
                 shared,
                 group: m.group_id.as_ref().filter(|_| shared).map(|g| serde_json::json!({ "id": g, "name": groups.get(g) })),
                 owner: m.owner.as_ref().map(|o| if guest { serde_json::json!({ "name": names.get(o) }) } else { serde_json::json!({ "id": o, "name": names.get(o) }) }),
@@ -640,7 +644,10 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
                 watched: watched.as_ref().map(|w| w.contains(id)),
                 in_use,
                 account: a,
-            });
+            };
+            let mut v = serde_json::to_value(&shown).map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+            aiscouter_hub::forecast::mark(&mut v, &soon);
+            out.push(v);
         }
         Ok((out, registry::exported_at(db)?, settings::load(db)?.board_columns))
     })
@@ -1665,6 +1672,8 @@ mod group_tests;
 mod auto_tests;
 #[cfg(all(test, unix))]
 mod hook_tests;
+#[cfg(test)]
+mod forecast_tests;
 #[cfg(test)]
 mod people_tests;
 #[cfg(test)]

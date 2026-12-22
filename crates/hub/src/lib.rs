@@ -7,6 +7,7 @@ pub mod alerts;
 pub mod audit;
 pub mod bundle;
 pub mod db;
+pub mod forecast;
 pub mod inuse;
 pub mod owner;
 pub mod password;

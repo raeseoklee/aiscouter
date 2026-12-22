@@ -12,7 +12,7 @@ function norm(a) {
   const ws = (Array.isArray(a.windows) ? a.windows : []).map(w => ({
     kind: String(w.kind || ""), label: w.label ? String(w.label) : null,
     used: Number.isFinite(Number(w.used_percent)) && w.used_percent != null ? Number(w.used_percent) : null,
-    reset: ts(w.resets_at),
+    reset: ts(w.resets_at), out: ts(w.runs_out_at),
   })).filter(w => w.used != null);
   const five = ws.find(w => w.kind === "five_hour") || null, week = ws.find(w => w.kind === "weekly") || null;
   return Object.assign({}, a, {

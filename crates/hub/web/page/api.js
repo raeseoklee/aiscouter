@@ -66,7 +66,7 @@ async function apiRaw(method, path, body, timeoutMs, token) {
       let j = null; try { j = await r.json(); } catch (e) { /* not json */ }
       const err = new Error("HTTP " + r.status); err.status = r.status; err.body = j; err.wait = Number(r.headers.get("retry-after")) || 0; throw err;
     }
-    if (/octet-stream/.test(r.headers.get("content-type") || "")) return { blob: await r.blob(), name: ((r.headers.get("content-disposition") || "").match(/filename="([\w.-]+)"/) || [])[1] };
+    if (/octet-stream|text\/csv/.test(r.headers.get("content-type") || "")) return { blob: await r.blob(), name: ((r.headers.get("content-disposition") || "").match(/filename="([\w.-]+)"/) || [])[1] };
     return r.status === 204 ? null : await r.json();
   } finally { clearTimeout(timer); }
 }

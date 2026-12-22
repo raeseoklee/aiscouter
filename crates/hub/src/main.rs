@@ -7,6 +7,7 @@ mod notify;
 mod people_api;
 mod places;
 mod reach;
+mod report_api;
 mod stats;
 mod team;
 mod auto;
@@ -63,6 +64,7 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/api.js"),
     include_str!("../web/page/demo.js"),
     include_str!("../web/page/demo-people.js"),
+    include_str!("../web/page/demo-report.js"),
     include_str!("../web/page/model.js"),
     include_str!("../web/page/forecast.js"),
     include_str!("../web/page/list.js"),
@@ -79,6 +81,7 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/team.js"),
     include_str!("../web/page/auto.js"),
     include_str!("../web/page/admin.js"),
+    include_str!("../web/page/report.js"),
     include_str!("../web/page/help.js"),
     include_str!("../web/page/boot.js"),
     include_str!("../web/page/end.html"),
@@ -1369,6 +1372,9 @@ pub(crate) fn table() -> Vec<Route> {
         r("PUT", "/api/v1/team/{id}/notices", Me, put(team::notices_put)),
         r("PUT", "/api/v1/team/{id}/notices/accounts/{acct}", Me, put(team::notices_item)),
         r("GET", "/api/v1/team/{id}/audit", Me, get(team::audit_list)),
+        r("GET", "/api/v1/team/{id}/report", Me, get(report_api::group)),
+        r("GET", "/api/v1/report", Admin, get(report_api::all)),
+        r("PUT", "/api/v1/report/prices/{id}", Admin, put(report_api::set_price)),
         r("POST", "/api/v1/grants", Admin, post(p::grant)),
         r("GET", "/api/v1/shared", Admin, get(p::shared)),
         r("PATCH", "/api/v1/shared/use", Admin, patch(p::use_rules)),
@@ -1674,6 +1680,8 @@ mod auto_tests;
 mod hook_tests;
 #[cfg(test)]
 mod forecast_tests;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod people_tests;
 #[cfg(test)]

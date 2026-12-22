@@ -4,9 +4,9 @@
    a toolbar and tables. The group page (team.js) uses the same header, menu and page parts. */
 const ADM = { sec: "users", user: null, group: null, item: null, log: "all", chan: null, dirty: false, said: "", saidAt: "", d: {}, entries: null, before: null, note: "", noteBad: false, err: "", mailSaid: null, more: false, sel: null, n: 0,
   q: {}, uf: "all", gf: "all", sf: "all", show: 20, msc: "", setAt: "use", all: null };
-const ADM_SECS = ["users", "groups", "shared", "uacc", "mon", "notify", "set", "log"];
+const ADM_SECS = ["users", "groups", "shared", "uacc", "report", "mon", "notify", "set", "log"];
 const ADM_URL = { people: "people", groups: "groups", shared: "shared", monitors: "monitors", settings: "settings", ranges: "settings/ranges", plan: "notices/shared", manage: "manage/accounts" };
-const ADM_NEED = { users: ["people", "groups", "settings"], groups: ["groups", "people", "shared"], shared: ["shared", "groups", "people", "manage", "plan"], uacc: ["people", "manage"], mon: ["monitors", "groups"], notify: ["plan", "settings", "people", "groups", "shared"], set: ["settings", "shared", "ranges"], log: [] };
+const ADM_NEED = { users: ["people", "groups", "settings"], groups: ["groups", "people", "shared"], shared: ["shared", "groups", "people", "manage", "plan"], uacc: ["people", "manage"], report: [], mon: ["monitors", "groups"], notify: ["plan", "settings", "people", "groups", "shared"], set: ["settings", "shared", "ranges"], log: [] };
 /* loaded once for the counts in the menu, then kept fresh by the sections that show them */
 const ADM_COUNTS = ["people", "groups", "shared", "monitors"];
 const SH_PAGE = 20, LOG_CAP = 5000, LOG_PAGES = 50;
@@ -26,7 +26,7 @@ async function admNeed(keys) { await Promise.all(keys.map(async k => { ADM.d[k] 
 async function admLoad() {
   if (!isAdmin() || UI.lost) return; const n = ++ADM.n, sec = ADM.sec, u = ADM.user, keys = [...new Set(ADM_NEED[sec].concat(ADM_COUNTS.filter(k => !ADM.d[k])))];
   try {
-    await Promise.all([admNeed(keys), u ? apiGet("/api/v1/people/" + enc(u)).then(p => { ADM.d["p:" + u] = p; }) : null, sec === "log" && !ADM.all ? admLog0() : null]); ADM.err = "";
+    await Promise.all([admNeed(keys), u ? apiGet("/api/v1/people/" + enc(u)).then(p => { ADM.d["p:" + u] = p; }) : null, sec === "log" && !ADM.all ? admLog0() : null, sec === "report" ? repLoad("report") : null]); ADM.err = "";
   } catch (e) { if (e.status === 404 && u && ADM.user === u) { ADM.user = null; setUrl(); } else ADM.err = errText(e); }
   if (n === ADM.n) admRender(true);
 }
@@ -532,7 +532,7 @@ function admRender(quiet) {
   const box = $("#adm"), ae = document.activeElement, inside = ae && box.contains(ae); if (quiet && (ADM.dirty || (inside && (ae.matches("select[data-hold]") || (ae.matches("input.in") && ae.value !== ae.defaultValue))))) { meMenus(); return; }
   const f = inside ? ae.getAttribute("data-f") : null, y = scrollY;
   const ready = ADM_NEED[ADM.sec].every(k => ADM.d[k]) && state.data, typed = {}; for (const i of box.querySelectorAll(ADM.dirty ? "input.in[data-f],textarea[data-f]" : 'input.in[data-f="mnew"]')) if (i.value !== i.defaultValue) typed[i.getAttribute("data-f")] = i.value;
-  const body = !ready ? [head(t("s_" + ADM.sec)), ADM.err ? null : h("p", { class: "quiet" }, t("loading"))] : ({ users: admUsers, groups: admGroups, shared: admShared, uacc: admUacc, mon: admMon, notify: admNotify, set: admSet, log: admLog })[ADM.sec]();
+  const body = !ready ? [head(t("s_" + ADM.sec)), ADM.err ? null : h("p", { class: "quiet" }, t("loading"))] : ({ users: admUsers, groups: admGroups, shared: admShared, uacc: admUacc, report: () => reportView("report", t("rp_h"), true), mon: admMon, notify: admNotify, set: admSet, log: admLog })[ADM.sec]();
   const cnt = { users: ADM.d.people && P().length, groups: ADM.d.groups && G().length, shared: ADM.d.shared && S().length, uacc: state.data ? state.data.accounts.filter(a => a.owner).length : null, mon: ADM.d.monitors && ADM.d.monitors.monitors.length };
   const main = h("main"), nav = conNav(t("adm"), h("span", { class: "a-nl" }, t("adm_menu")), ADM_SECS.map(s => [t("s_" + s), s === ADM.sec, cnt[s] == null ? null : cnt[s], "n:" + s, () => admGo(s)]));
   addKids(main, [state.failing || ADM.err ? h("div", { class: "a-note bad", role: "alert" }, icon("wifioff"), h("div", null, ADM.err || t("er_net"))) : null, body]);

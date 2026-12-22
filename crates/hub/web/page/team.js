@@ -2,7 +2,7 @@
    For the managers of a group, in the shape of the admin console and limited to their groups: the group's own
    accounts, its members and invites, its notices and the part of the log about it. Admins use the console. */
 const TM = { group: null, sec: "acct", d: null, plan: null, log: null, item: null, err: "", n: 0, dirty: false, q: {} };
-const TM_SECS = ["acct", "people", "notify", "log"];
+const TM_SECS = ["acct", "people", "report", "notify", "log"];
 const myTeams = () => ME.d.manages || [];
 const tmUrl = (p) => "team/" + enc(TM.group) + (p || "");
 function teamGo(sec, o) {
@@ -17,7 +17,7 @@ async function teamLoad() {
   if (!TM.group) { teamRender(); return; }
   const n = ++TM.n, g = TM.group;
   try {
-    const [d, plan, log] = await Promise.all([api("GET", tmUrl()), TM.sec === "notify" || TM.sec === "acct" ? api("GET", tmUrl("/notices")) : null, TM.sec === "log" ? api("GET", tmUrl("/audit?limit=100")) : null]);
+    const [d, plan, log] = await Promise.all([api("GET", tmUrl()), TM.sec === "notify" || TM.sec === "acct" ? api("GET", tmUrl("/notices")) : null, TM.sec === "log" ? api("GET", tmUrl("/audit?limit=100")) : null, TM.sec === "report" ? repLoad(tmUrl("/report")) : null]);
     if (n !== TM.n || g !== TM.group) return;
     TM.d = d; if (plan) TM.plan = plan; if (log) TM.log = log; TM.err = "";
   } catch (e) { TM.err = errText(e); if (e.status === 403) { await meLoad().catch(() => null); if (!myTeams().length) { UI.note = t("tm_gone"); show("dash"); return; } } }
@@ -122,7 +122,7 @@ function teamRender(quiet) {
   if (quiet && (TM.dirty || (inside && (ae.matches("select[data-hold]") || (ae.matches("input.in") && ae.value !== ae.defaultValue))))) { meMenus(); return; }
   const f = inside ? ae.getAttribute("data-f") : null, y = scrollY;
   const teams = myTeams(), ready = TM.d && TM.d.id === TM.group && state.data;
-  const body = !teams.length ? [head(t("tm")), h("p", null, t("tm_gone"))] : !ready ? [head(t("tm")), TM.err ? null : h("p", { class: "quiet" }, t("loading"))] : ({ acct: tmAccounts, people: tmPeople, notify: tmNotify, log: tmLog })[TM.sec]();
+  const body = !teams.length ? [head(t("tm")), h("p", null, t("tm_gone"))] : !ready ? [head(t("tm")), TM.err ? null : h("p", { class: "quiet" }, t("loading"))] : ({ acct: tmAccounts, people: tmPeople, report: () => reportView(tmUrl("/report"), t("rp_hg", TM.d.name), false), notify: tmNotify, log: tmLog })[TM.sec]();
   const pickG = teams.length > 1 ? h("label", { class: "tm-g" }, h("span", { class: "a-nl" }, t("tm_which")), h("select", { class: "sel", "data-f": "tmg", "data-hold": true, on: { change: e => teamGo(TM.sec, { group: e.target.value, d: null, plan: null, log: null }) } }, teams.map(g => h("option", { value: g.id, selected: g.id === TM.group }, g.name)))) : teams.length ? h("div", { class: "tm-g" }, h("span", { class: "a-nl" }, t("tm_which")), h("b", null, teams[0].name)) : null;
   const cnt = { acct: ready ? tmAccts().length : null, people: ready ? TM.d.members.length : null };
   const nav = conNav(t("tm"), pickG, TM_SECS.map(s2 => [t("tm_s_" + s2), s2 === TM.sec, cnt[s2], "tn:" + s2, () => teamGo(s2)]));

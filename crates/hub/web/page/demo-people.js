@@ -96,6 +96,12 @@ const DEMO_P = (() => {
     if (wrong.length) throw bad(422, "invalid_ranges", { lines: wrong }); if (!all && net) throw bad(409, "addresses_unclear"); if (!all && !mine) throw bad(409, "own_address_outside", { address: here });
     ranges = out; all ? note("system", "ranges_off") : note("system", "ranges_set", out.map(r => r.range).join(", ")); return rangesView();
   }
+  /* the usage report: of everything, or of what one group sees */
+  function report(only, q) {
+    const GS = groups.filter(g => !only || g.id === only), by = a => (a.owner ? [] : GS.filter(g => owned.get(a.id) === g.id || g.items.includes(a.id)).map(g => g.id));
+    const L = raw().filter(a => !a.deleting).map(a => ({ account_id: a.id, provider: a.provider, label: a.label, owner: a.owner ? user(a.owner).name : null, groups: by(a) })).filter(a => !only || a.groups.length);
+    return demoReport(L, GS, Number(q.get("weeks")) || 4, q.get("format") === "csv");
+  }
   /* the group console: the same rules as the hub's /team routes */
   function team(p, method, b, q) {
     const parts = p.split("/").map(decodeURIComponent), gid = parts[1] && parts[1].split("?")[0], g = gid && groups.find(x => x.id === gid), u = user(me);
@@ -119,6 +125,7 @@ const DEMO_P = (() => {
       if (parts[3] === "accounts") { if (b.off || b.windows) items.set(parts[4], copy(b)); else items.delete(parts[4]); return null; }
       if (method === "PUT") { X.plan = copy(b); note("system", "notices_group", g.name); } return view();
     }
+    if (what === "report") return report(gid, q);
     if (what === "audit") return { entries: log.filter(x => (x.args || []).includes(g.name)), next_before: null };
     throw bad(404, "unknown_item");
   }
@@ -185,6 +192,10 @@ const DEMO_P = (() => {
       if (act === "delete" && shared().some(x => owned.get(x.id) === g.id)) throw bad(409, "group_has_accounts");
       if (act === "delete") { drop(groups, g); note("perm", "group_delete", g.name); } else if (act === "people") { flip(g.people, b.person_id, b.member); note("perm", b.member ? "group_add" : "group_remove", g.name, user(b.person_id).name); } else if (act === "items") { flip(g.items, b.id, b.member); note("perm", b.member ? "group_add" : "group_remove", g.name, raw().find(x => x.id === b.id).label); } else { note("perm", "group_rename", g.name, b.name); g.name = b.name; }
       return null;
+    }
+    if (p.startsWith("report")) {
+      if (method === "PUT") { const x = raw().find(y => y.id === p.split("/")[2]); if (b.price) DEMO_PRICE.set(x.id, b.price); else DEMO_PRICE.delete(x.id); note("acct", b.price ? "price_set" : "price_clear", x.label, ...(b.price ? [b.price.amount, b.price.currency] : [])); return { price: b.price }; }
+      return report(null, q);
     }
     if (a === "grants") { const u = user(b.person_id); flip(u.items, b.id, b.allowed); note("perm", b.allowed ? "grant_add" : "grant_remove", u.name, raw().find(x => x.id === b.id).label); return null; }
     if (a === "shared") {

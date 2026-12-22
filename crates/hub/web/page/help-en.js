@@ -560,6 +560,7 @@ const HELP_EN = {
         ["term", [
           ["Accounts","The group's team accounts."],
           ["People","Members and invites."],
+          ["Plan use","How much the subscriptions the group sees are used, week by week."],
           ["Notifications","Notices for the group's team accounts."],
           ["History","Changes about this group."]
         ]],
@@ -626,6 +627,15 @@ const HELP_EN = {
       ]
     },
     {
+      id: "mgr-report",
+      title: "Plan use",
+      blocks: [
+        ["p", "The \"Plan use\" tab shows how much the subscriptions the group sees were used in the last 4, 8 or 12 weeks. Only finished weeks count."],
+        ["p", "Below 40% on average is \"Room to spare\"; 90% or more, or a limit that was reached, is \"Too little\"; anything in between is \"About right\". With fewer than 2 weeks of records it is \"Too early to say\"."],
+        ["p", "Monthly prices are entered by admins. \"Download CSV\" saves the tables as a file."]
+      ]
+    },
+    {
       id: "mgr-notices",
       title: "Group notices",
       blocks: [
@@ -658,6 +668,7 @@ const HELP_EN = {
           ["Groups","Create groups and set their members, managers and team accounts."],
           ["Team accounts","The installation's and the groups' team accounts."],
           ["User accounts","Accounts people added themselves."],
+          ["Plan use","Find subscriptions that are hardly used or too small, and compare groups."],
           ["Monitor links","Read-only screens that need no sign-in."],
           ["Notifications","Notices for team accounts and where they go."],
           ["Settings","Installation-wide settings such as in-use times, limits, access, language and the mail server."],
@@ -825,6 +836,27 @@ const HELP_EN = {
           "Logging in and renaming is up to the owner.",
           "Accounts shown to others say to whom. \"Stop showing\" ends it; admins cannot widen it."
         ]]
+      ]
+    },
+    {
+      id: "adm-report",
+      title: "Plan use",
+      blocks: [
+        ["p", "\"Plan use\" shows which subscriptions have room to spare and which are too small. Choose the last 4, 8 or 12 weeks. Only finished weeks count, not the current one. If the records do not go back that far, the weeks that exist are used and their number is shown."],
+        ["term", [
+          ["Average weekly peak","The highest use of the weekly limit in each week, averaged."],
+          ["5h limit reached","How often the 5-hour limit was used up in that time."],
+          ["Room to spare","Below 40% on average. This subscription may be one to give up."],
+          ["Too little","90% or more on average, or a limit was reached."],
+          ["About right","Anything in between."],
+          ["Too early to say","Fewer than 2 weeks of records."]
+        ]],
+        ["p", "\"Add price\" lets you enter the monthly price and currency of an account. A price that is not entered is never guessed. With a price, \"Unused share (reference)\" appears: the monthly price times the unused percentage. It is not money you get back. Different currencies are never added up."],
+        ["p", "The \"By group\" table has the group's own accounts and the team accounts allowed for it. An account several groups see counts in each of them, and once in the total. User accounts count in the total only."],
+        ["p", "Accounts that are paid by use get no result; what they spent is shown separately."],
+        ["p", "\"Download CSV\" saves the tables as a file."],
+        ["note", "The vendors only say what percentage of a limit is used. When several people use one account, their shares cannot be told apart."],
+        ["note", "Group managers see their own group under \"Manage group\", \"Plan use\". They see monthly prices but cannot change them."]
       ]
     },
     {

@@ -1,6 +1,6 @@
 //! Notices on the hub's side: the rounds of the engines, the delivery to Google
-//! Chat, webhooks and mail, and the API for the settings. What is told to whom
-//! is decided in [`alerts`].
+//! Chat, Slack, Teams, webhooks and mail, and the API for the settings. What is
+//! told to whom is decided in [`alerts`].
 
 use crate::gate::{act, blocking, failed, read, refuse, Caller};
 use crate::people_api::{body, done, ok, Reply};
@@ -18,12 +18,18 @@ const ROUND: Duration = Duration::from_secs(30);
 const OWN_PER_HOUR: usize = 30;
 /// Test messages and mailed links of one person in an hour.
 pub const LINKS_PER_HOUR: usize = 60;
-/// All webhooks of a Google Chat space share one request per second.
+/// All webhooks of a Google Chat space share one request per second. Slack takes
+/// one per second too, and Teams is not faster than that for long.
 const CHAT_GAP: Duration = Duration::from_millis(1200);
 /// Google Chat takes 4096 bytes of text.
 const CHAT_MAX: usize = 3800;
 /// A card may have 32 KB.
 const CARD_MAX: usize = 30_000;
+/// Slack: characters in the text of one block (bytes here, which are never fewer).
+const SLACK_MAX: usize = 3000;
+/// Teams refuses messages over "approximately 28 KB", which may be counted in
+/// UTF-16: twice the bytes here.
+const TEAMS_MAX: usize = 11_000;
 
 /// Counts sends per key over the last hour.
 #[derive(Default)]
@@ -49,7 +55,7 @@ impl Sends {
     }
 }
 
-/// When a message last went to each Google Chat space.
+/// When a message last went to each Google Chat space or other chat channel.
 #[derive(Default)]
 pub struct Pace(Mutex<HashMap<String, Instant>>);
 
@@ -331,6 +337,91 @@ fn chat_card(b: &Body, style: &Style) -> Option<Value> {
     (v.to_string().len() <= CARD_MAX).then_some(v)
 }
 
+/// As many whole lines as fit, and how many do not.
+fn fit_lines(lines: &[String], max: usize) -> (String, usize) {
+    let mut out = String::new();
+    for (i, l) in lines.iter().enumerate() {
+        if i == 0 {
+            out = cut(l, max.saturating_sub(3));
+        } else if out.len() + 1 + l.len() <= max {
+            out = format!("{out}\n{l}");
+        } else {
+            return (out, lines.len() - i);
+        }
+    }
+    (out, 0)
+}
+
+/// Slack's Block Kit. What contains names is `plain_text`, where Slack looks
+/// for no mentions, links or formatting. `text` is the notification on a phone
+/// and what a screen reader says; it is always read for mentions, so nothing in
+/// it may look like one.
+fn slack_body(b: &Body, style: &Style) -> Value {
+    let plain = |s: &str| json!({ "type": "section", "text": { "type": "plain_text", "text": chat_plain(s), "emoji": false } });
+    let title = format!("aiscouter: {}", b.title(style.lang));
+    let mut blocks = vec![json!({ "type": "header", "text": { "type": "plain_text", "text": title, "emoji": false } })];
+    let whole = b.text(style);
+    if b.event == Event::Test {
+        blocks.push(plain(&whole));
+    }
+    let (parts, mut more) = b.parts(style);
+    for p in parts {
+        let lines: Vec<String> = alerts::vendor(p.provider.as_deref()).map(str::to_string).into_iter().chain(p.lines).collect();
+        let (text, left) = fit_lines(&lines, SLACK_MAX);
+        more += left;
+        blocks.push(plain(&text));
+    }
+    blocks.extend(alerts::and_more(more, style.lang).map(|m| plain(&m)));
+    let safe = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    blocks.extend(style.url.as_ref().map(|u| json!({ "type": "section", "text": { "type": "mrkdwn", "text": format!("<{}>", safe(u)) } })));
+    let lines: Vec<String> = std::iter::once(title).chain(whole.lines().map(chat_plain)).map(|l| safe(&l)).collect();
+    let (mut text, left) = fit_lines(&lines, SLACK_MAX);
+    if let Some(m) = alerts::and_more(left, style.lang) {
+        text = format!("{text}\n{m}");
+    }
+    json!({ "text": text, "mrkdwn": false, "blocks": blocks, "unfurl_links": false, "unfurl_media": false })
+}
+
+/// An Adaptive Card for the Teams app Workflows. A `RichTextBlock` knows no Markdown,
+/// and a mention would need an entity that is never sent.
+fn teams_body(b: &Body, style: &Style) -> Value {
+    let run = |s: &str, bold: bool| json!({ "type": "TextRun", "text": s, "weight": if bold { "Bolder" } else { "Default" } });
+    // One paragraph for each line: a run has no line breaks everywhere.
+    let rows = |lines: &[(String, bool)]| {
+        json!({ "type": "Container", "spacing": "Medium", "items": lines.iter().map(|(l, bold)| json!({ "type": "RichTextBlock", "spacing": "None", "inlines": [run(l, *bold)] })).collect::<Vec<_>>() })
+    };
+    let title = format!("aiscouter: {}", b.title(style.lang));
+    let mut body = vec![rows(&[(title.clone(), true)])];
+    if b.event == Event::Test {
+        body.push(rows(&[(b.text(style), false)]));
+    }
+    let (parts, mut more) = b.parts(style);
+    let mut size = 0;
+    for p in parts {
+        let mut lines: Vec<(String, bool)> = alerts::vendor(p.provider.as_deref()).map(|v| (v.to_string(), true)).into_iter().collect();
+        let head = lines.len();
+        for l in p.lines {
+            let bytes = rows(&[(l.clone(), false)]).to_string().len();
+            if size + bytes > TEAMS_MAX {
+                more += 1;
+            } else {
+                size += bytes;
+                lines.push((l, false));
+            }
+        }
+        if lines.len() > head {
+            size += 200;
+            body.push(rows(&lines));
+        }
+    }
+    body.extend(alerts::and_more(more, style.lang).map(|m| rows(&[(m, false)])));
+    let mut card = json!({ "$schema": "http://adaptivecards.io/schemas/adaptive-card.json", "type": "AdaptiveCard", "version": "1.4", "msteams": { "width": "Full" }, "fallbackText": title, "body": body });
+    if let Some(u) = &style.url {
+        card["actions"] = json!([{ "type": "Action.OpenUrl", "title": if style.lang == Lang::Ko { "aiscouter 열기" } else { "Open aiscouter" }, "url": u }]);
+    }
+    json!({ "type": "message", "attachments": [{ "contentType": "application/vnd.microsoft.card.adaptive", "contentUrl": null, "content": card }] })
+}
+
 /// How a message went, and for Google Chat what it thinks of cards: `Some(true)`
 /// means that it refused this one and took the text.
 struct Posted {
@@ -351,10 +442,18 @@ fn refuses_cards(t: &Trouble) -> bool {
 }
 
 fn post(net: &Net, pace: &Pace, c: &Channel, b: &Body, style: &Style) -> Posted {
-    if c.kind != "google_chat" {
-        return post_generic(net, c, b, style).into();
-    }
     let broken = || Err(wire::trouble("invalid_url", false)).into();
+    let body = match c.kind.as_str() {
+        "google_chat" => None,
+        "slack" => Some((wire::is_slack as fn(&Url) -> bool, slack_body(b, style))),
+        "teams" => Some((wire::is_teams as fn(&Url) -> bool, teams_body(b, style))),
+        _ => return post_generic(net, c, b, style).into(),
+    };
+    if let Some((right, v)) = body {
+        let Some(u) = Url::parse(&c.url).filter(right) else { return broken() };
+        std::thread::sleep(pace.turn(&c.id, Instant::now()));
+        return wire::post_json(net, &u, Reach::Public, &v.to_string()).into();
+    }
     let Some(u) = Url::parse(&c.url) else { return broken() };
     let Some(space) = wire::chat_space(&u) else { return broken() };
     // A reply if the thread is (still) there, else a new one.
@@ -540,8 +639,10 @@ struct NewChannel {
 fn check_channel(kind: &str, url: &str, allow_private: bool, shared: bool) -> Result<(), Response> {
     let u = Url::parse(url).ok_or_else(|| refuse("invalid_url"))?;
     match kind {
-        "google_chat" if allow_private => Err(refuse("invalid_body")),
+        "google_chat" | "slack" | "teams" if allow_private => Err(refuse("invalid_body")),
         "google_chat" => wire::chat_space(&u).map(|_| ()).ok_or_else(|| refuse("invalid_chat_url")),
+        "slack" => if wire::is_slack(&u) { Ok(()) } else { Err(refuse("invalid_slack_url")) },
+        "teams" => if wire::is_teams(&u) { Ok(()) } else { Err(refuse("invalid_teams_url")) },
         "generic" if !shared => Err(refuse("not_allowed")),
         "generic" if !u.https && !allow_private => Err(refuse("https_required")),
         "generic" => match u.host.trim_matches(['[', ']']).parse::<IpAddr>() {
@@ -710,4 +811,31 @@ both! {
     shared_channel_change own_channel_change = channel_change(id: Path<String>, b: Bytes);
     shared_channel_drop own_channel_drop = channel_drop(id: Path<String>);
     shared_channel_test own_channel_test = channel_test(id: Path<String>);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_messages_fit_slack_and_teams() {
+        let style = Style { lang: Lang::En, utc_offset_min: 0, url: Some("https://hub.example.com/".into()), icons: None };
+        let long = "가".repeat(700);
+        // One account with many lines, then many accounts; 25 are more than any message shows.
+        for same in [true, false] {
+            let lines: Vec<Value> = (0..25).map(|i| json!({ "account_id": if same { "a".into() } else { format!("a{i}") }, "provider": "claude", "name": format!("n{i}{long}"), "cause": "login" })).collect();
+            let b: Body = serde_json::from_value(json!({ "event": "problem", "at": "x", "lines": lines })).unwrap();
+            let shown = |v: &Value| (0..25).filter(|i| v.to_string().contains(&format!("n{i}가"))).count();
+            let v = slack_body(&b, &style);
+            let blocks = v["blocks"].as_array().unwrap();
+            assert!(blocks.len() <= 50 && blocks.iter().all(|x| (1..=3000).contains(&x["text"]["text"].as_str().unwrap().chars().count())));
+            let n = shown(&json!(blocks));
+            assert!(n > 0 && json!(blocks).to_string().contains(&format!("and {} more", 25 - n)), "{n}");
+            assert!(v["text"].as_str().unwrap().len() < SLACK_MAX + 100 && v["text"].as_str().unwrap().contains(" more"));
+            let v = teams_body(&b, &style);
+            let n = shown(&v);
+            assert!(v.to_string().encode_utf16().count() * 2 < 28_000 && v.to_string().len() < 28_000);
+            assert!(n > 0 && v.to_string().contains(&format!("and {} more", 25 - n)), "{n}");
+        }
+    }
 }

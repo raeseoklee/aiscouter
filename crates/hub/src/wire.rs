@@ -11,6 +11,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const CHAT_HOST: &str = "chat.googleapis.com";
+/// Incoming webhooks of Slack, and of its separate service for the US government.
+const SLACK_HOSTS: [&str; 2] = ["hooks.slack.com", "hooks.slack-gov.com"];
+/// Under these Microsoft serves the addresses of the Teams app Workflows
+/// (Power Automate): the present form, the one before it, and the national clouds.
+const TEAMS_HOSTS: [&str; 8] = [
+    ".api.powerplatform.com",
+    ".logic.azure.com",
+    ".api.gov.powerplatform.microsoft.us",
+    ".api.high.powerplatform.microsoft.us",
+    ".api.appsplatform.us",
+    ".logic.azure.us",
+    ".api.powerplatform.partner.microsoftonline.cn",
+    ".logic.azure.cn",
+];
 
 /// The same cryptography as in the collector and the gateway.
 #[allow(deprecated)]
@@ -20,7 +34,7 @@ pub fn crypto() -> Arc<rustls::crypto::CryptoProvider> {
 
 pub struct Net {
     tls: Arc<ClientConfig>,
-    /// Tests only: where `chat.googleapis.com` really is, without TLS.
+    /// Tests only: where the chat services really are, without TLS.
     pub fake_chat: Option<SocketAddr>,
 }
 
@@ -244,6 +258,24 @@ pub fn chat_space(u: &Url) -> Option<String> {
     (ok && has("key") && has("token")).then(|| space.to_string())
 }
 
+/// `https://hooks.slack.com/services/T.../B.../SECRET`, nothing else.
+pub fn is_slack(u: &Url) -> bool {
+    let parts: Vec<&str> = u.path.strip_prefix("/services/").map(|p| p.split('/').collect()).unwrap_or_default();
+    u.https && u.port == 443 && SLACK_HOSTS.contains(&u.host.as_str()) && parts.len() == 3 && parts.iter().all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+fn teams_host(host: &str) -> bool {
+    TEAMS_HOSTS.iter().any(|h| host.strip_suffix(h).is_some_and(|sub| !sub.is_empty()))
+}
+
+/// The address of a flow that starts with "When a Teams webhook request is
+/// received" and that anyone may call: it carries a signature (`sig`).
+pub fn is_teams(u: &Url) -> bool {
+    let Some((path, query)) = u.path.split_once('?') else { return false };
+    let signed = query.split('&').any(|p| p.strip_prefix("sig=").is_some_and(|v| !v.is_empty()));
+    u.https && u.port == 443 && teams_host(&u.host) && path.contains("/workflows/") && path.contains("/triggers/") && !path.split('/').any(|s| s == "..") && signed
+}
+
 /// POST a JSON body. Success is a 2xx status.
 pub fn post_json(net: &Net, u: &Url, reach: Reach, body: &str) -> Result<(), Trouble> {
     const LIMIT: Duration = Duration::from_secs(15);
@@ -254,7 +286,7 @@ pub fn post_json(net: &Net, u: &Url, reach: Reach, body: &str) -> Result<(), Tro
         u.path,
         body.len()
     );
-    let fake = net.fake_chat.filter(|_| u.host == CHAT_HOST);
+    let fake = net.fake_chat.filter(|_| u.host == CHAT_HOST || SLACK_HOSTS.contains(&u.host.as_str()) || teams_host(&u.host));
     let t = match fake {
         Some(a) => connect(&a.ip().to_string(), a.port(), Reach::Any, LIMIT)?,
         None => connect(&u.host, u.port, reach, LIMIT)?,
@@ -328,6 +360,48 @@ mod tests {
             "https://chat.googleapis.com/other?key=K1&token=T1",
         ] {
             assert_eq!(chat(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn slack_and_teams_urls() {
+        let slack = |s: &str| Url::parse(s).is_some_and(|u| is_slack(&u));
+        for good in ["https://hooks.slack.com/services/T0/B0/abcXYZ1", "https://hooks.slack-gov.com/services/T0/B0/abcXYZ1"] {
+            assert!(slack(good), "{good}");
+        }
+        for bad in [
+            "http://hooks.slack.com/services/T0/B0/x",
+            "https://hooks.slack.com:8443/services/T0/B0/x",
+            "https://hooks.slack.com.evil.test/services/T0/B0/x",
+            "https://evil.test/services/T0/B0/x",
+            "https://hooks.slack.com/services/T0/B0",
+            "https://hooks.slack.com/services/T0/B0/",
+            "https://hooks.slack.com/services/T0/../x",
+            "https://hooks.slack.com/services/T0/B0/x?y=1",
+            "https://hooks.slack.com/triggers/T0/1/x",
+        ] {
+            assert!(!slack(bad), "{bad}");
+        }
+        let teams = |s: &str| Url::parse(s).is_some_and(|u| is_teams(&u));
+        let q = "triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=S1";
+        for good in [
+            format!("https://default0a.1b.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/w1/{q}"),
+            format!("https://prod-01.region.logic.azure.com:443/workflows/w1/{q}"),
+        ] {
+            assert!(teams(&good), "{good}");
+        }
+        for bad in [
+            format!("http://prod-01.region.logic.azure.com/workflows/w1/{q}"),
+            format!("https://prod-01.region.logic.azure.com:8443/workflows/w1/{q}"),
+            format!("https://logic.azure.com/workflows/w1/{q}"),
+            format!("https://evillogic.azure.com/workflows/w1/{q}"),
+            format!("https://x.logic.azure.com.evil.test/workflows/w1/{q}"),
+            format!("https://x.logic.azure.com/workflows/../w1/{q}"),
+            "https://x.logic.azure.com/workflows/w1/triggers/manual/paths/invoke?api-version=1".into(),
+            "https://x.logic.azure.com/workflows/w1/triggers/manual/paths/invoke?sig=".into(),
+            "https://example.webhook.office.com/webhookb2/a/IncomingWebhook/b/c".into(),
+        ] {
+            assert!(!teams(&bad), "{bad}");
         }
     }
 }

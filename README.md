@@ -30,7 +30,7 @@ aiscouter is a self-hosted dashboard for people and teams who use Claude Code an
 - Shows who is working on which team account right now ("in use"): one's own mark is a blue chip with "me" and the time left, other people's a grey chip with their initials and names. Each row has "Start using", and on one's own mark "Extend" and "Stop". The mark switches off by itself, and can be set from monitor mode too.
 - "Notify when open": on an account that is used up, a person can ask for one notice when it can be used again (in the app, and by mail if mail is set up). The button then reads "Notice set · Cancel"; pressing it again cancels the notice. One person can wait for up to 20 accounts.
 - Can set that mark by itself: a hook for Claude Code and Codex on people's own computers (Windows, macOS, Linux) reports which account they use, and an MCP endpoint lets an assistant ask for usage and mark accounts. One command installs the hook and, if you agree, adds it to the Claude Code and Codex settings; one command removes it. For Claude Code there is also a plugin. See [Automatic in-use](docs/auto-inuse.md).
-- Tells you when an account needs a new login or comes close to its limit: on the page, in Google Chat, by webhook or by mail.
+- Tells you when an account needs a new login or comes close to its limit: on the page, in Google Chat, Slack or Microsoft Teams, by webhook or by mail.
 - Logs accounts in from the same page, using the vendors' official command-line tools; aiscouter never handles the OAuth flow itself.
 - Handles several logins at the same time.
 - Has a monitor mode for a wall display: every account on one screen, no email addresses, opened by a link that needs no sign-in and can be revoked. Somebody who signs in on it can mark an account as in use from the wall: with a mouse the buttons appear when a tile is pointed at; on a touch screen a tap on a tile asks first, for example "Start using …?".
@@ -230,9 +230,9 @@ More in [Configuration](docs/configuration.md#people-and-permissions).
 
 ## Notices
 
-Admins set the notices for team accounts in the admin console under "Notifications"; everybody sets those for their own accounts under "My notices" in the menu with their name. There are two kinds: something has to be done (a login expired, collection stopped), and a limit comes close (from 95 % of the weekly limit, adjustable). They arrive under the bell on the page and, if you want, in Google Chat, at a webhook or by mail.
+Admins set the notices for team accounts in the admin console under "Notifications"; everybody sets those for their own accounts under "My notices" in the menu with their name. There are two kinds: something has to be done (a login expired, collection stopped), and a limit comes close (from 95 % of the weekly limit, adjustable). They arrive under the bell on the page and, if you want, in Google Chat, Slack or Microsoft Teams, at a webhook or by mail.
 
-For Google Chat, create a webhook in the space (Space settings, Apps & integrations, Webhooks), add it under "Where to send" and choose it as a recipient. "Send a test" shows at once whether it works.
+For a chat, create a webhook there: in Google Chat under Space settings, Apps & integrations, Webhooks; in Slack under Incoming Webhooks of your app; in Teams with the Workflows app. Add it under "Where to send" and choose it as a recipient. "Send a test" shows at once whether it works.
 
 More in [Configuration](docs/configuration.md#notices).
 

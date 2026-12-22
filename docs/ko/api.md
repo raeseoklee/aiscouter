@@ -132,7 +132,15 @@ GET이 아닌 모든 요청에는 `X-Aiscouter-Request: 1`(또는 `2`)과 `Conte
 
 알림 설정(`PUT /notices/...`)은 `{action: {on, after_min, daily_reminder, login, stopped, vendor, worker, to}, usage: {on, windows: {weekly, five_hour, model_weekly}, reset, to}, quiet: {on, from, to}}`입니다. 윈도 하나는 `{on, threshold, repeat, every}`이며, `threshold`는 50~100, `repeat`는 `every_1`, `once`, `every_n`(이때 `every`는 2~50) 중 하나입니다. `to`는 `{channels, admins, people, groups, in_app, mail}`입니다. 빠진 필드에는 기본값이 들어갑니다.
 
-설정의 `icon_base`는 Google Chat이 아이콘을 가져갈 폴더입니다. `null`이면 `icon_base_default`, `""`이면 아이콘 없음, 그 밖에는 `https` 주소입니다(422 `invalid_icon_base`). 스페이스가 카드를 거절해 텍스트로 보내는 Google Chat 채널에는 `plain_text: true`가 있습니다.
+설정의 `icon_base`는 Google Chat이 아이콘을 가져갈 폴더입니다. `null`이면 `icon_base_default`, `""`이면 아이콘 없음, 그 밖에는 `https` 주소입니다(422 `invalid_icon_base`). 채널은 `POST .../channels` `{kind, name, url, allow_private?}`로 추가합니다. `kind`는 `google_chat`, `slack`, `teams`, `generic` 중 하나입니다(`generic`과 `allow_private`는 설치 전체의 채널에만). 주소는 해당 서비스의 `https` 주소여야 하며, 아니면 422로 응답합니다.
+
+| `kind` | 주소 | 코드 |
+|---|---|---|
+| `google_chat` | `key`와 `token`이 있는 `https://chat.googleapis.com/v1/spaces/...` | `invalid_chat_url` |
+| `slack` | `https://hooks.slack.com/services/T.../B.../...`(또는 `hooks.slack-gov.com`) | `invalid_slack_url` |
+| `teams` | Teams의 Workflows 앱에서 만든 주소. `api.powerplatform.com`, `logic.azure.com`이나 국가별 클라우드의 호스트이고 `sig`가 있음 | `invalid_teams_url` |
+
+Slack에는 Block Kit 블록과 대체 글 `text`를, Teams에는 Adaptive Card가 든 메시지를 보냅니다. 주소는 다시 돌려주지 않으며 `url_hint`에는 호스트만 있습니다. 스페이스가 카드를 거절해 텍스트로 보내는 Google Chat 채널에는 `plain_text: true`가 있습니다.
 
 `GET /settings/ranges`는 `{ranges, own_address, told_apart, reason, front_configured, direct: {count, last_at} | null, seen: [{address, last_at, browsers, shared}], refused: {since, total, last: [{address, count, last_at}]}}`로 답합니다. `told_apart`는 `yes`(`reason`은 `front`, `native`, `seen`), `no`(`gateway`, `one_address`), `unknown`(`one_browser`) 중 하나입니다. `direct`는 설정해 둔 `aiscouter-front`를 거치지 않고 받아들여진 최근 하루의 요청입니다. `PUT`은 목록 전체를 바꾸고 같은 내용으로 답합니다. 빈 목록은 모두 허용입니다. 오류는 422 `invalid_ranges`와 `lines: [{index, code}]`(`invalid_range`, `invalid_prefix`, `invalid_note`, `duplicate`, `too_many`), 409 `own_address_outside`와 `address`, 409 `addresses_unclear`입니다. 허용하지 않은 주소에는 모든 경로가 403 `address_refused`로 답합니다.
 

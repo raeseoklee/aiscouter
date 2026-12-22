@@ -1013,6 +1013,71 @@ async fn a_space_that_takes_no_cards_gets_text_from_then_on() {
     assert!(!state().await.0);
 }
 
+const SLACK: &str = "https://hooks.slack.com/services/T0/B0/SLACKSECRET";
+const TEAMS: &str = "https://env1.example.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/w1/triggers/manual/paths/invoke?api-version=1&sig=TEAMSECRET";
+
+#[tokio::test(flavor = "multi_thread")]
+async fn slack_and_teams_get_their_own_messages() {
+    let (addr, rx) = chat(&[200, 202, 200, 202, 429, 503, 400, 403]);
+    let f = with_net(fixture(), Some(addr), None);
+    let mut ids = vec![];
+    for (kind, url, code) in [("slack", SLACK, "invalid_slack_url"), ("teams", TEAMS, "invalid_teams_url")] {
+        let add = |who: &'static str, whose: &str, b: Value| { let (f, p) = (&f, format!("/api/v1/notices/{whose}/channels")); async move { f.go(who, "POST", &p, &b.to_string()).await } };
+        let (c, v) = add("admin", "shared", json!({ "kind": kind, "name": kind, "url": url })).await;
+        assert_eq!(c, StatusCode::CREATED);
+        assert!(!v.to_string().contains("SECRET") && v["kind"] == kind, "{v}");
+        ids.push(v["id"].as_str().unwrap().to_string());
+        // Anybody may have their own, as with Google Chat.
+        assert_eq!(add("owner", "own", json!({ "kind": kind, "name": kind, "url": url })).await.0, StatusCode::CREATED);
+        assert_eq!(add("admin", "shared", json!({ "kind": kind, "name": "x", "url": url, "allow_private": true })).await.1["code"], "invalid_body");
+        for bad in [HOOK, "https://hooks.example.com/services/T0/B0/x", &url.replace("https:", "http:")] {
+            let v = add("admin", "shared", json!({ "kind": kind, "name": "x", "url": bad })).await.1;
+            assert!(v["code"] == code && v["error"].as_str().unwrap().contains("https"), "{v}");
+        }
+        assert_eq!(f.go("admin", "PATCH", &format!("/api/v1/notices/shared/channels/{}", ids.last().unwrap()), &json!({ "url": HOOK }).to_string()).await.1["code"], code);
+    }
+    let test = |id: &str| { let (f, p) = (&f, format!("/api/v1/notices/shared/channels/{id}/test")); async move { f.go("admin", "POST", &p, "{}").await.1 } };
+    let send = |id: &str, names: Vec<String>| {
+        let lines: Vec<Value> = names.iter().enumerate().map(|(i, n)| json!({ "account_id": if i == 0 { "claude-01".into() } else { format!("none-{i}") }, "provider": "claude", "name": n, "cause": "login" })).collect();
+        let b = json!({ "event": "problem", "at": "x", "lines": lines }).to_string();
+        with_db_now(&f.st, |c| Ok(c.execute("INSERT INTO outbox (owner, channel, body, next_at, created_at) VALUES ('', ?1, ?2, ?3, ?3)", rusqlite::params![id, b, now_ts()])?))
+    };
+    let left = || f.st.db.lock().unwrap().query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get::<_, i64>(0)).unwrap();
+    assert_eq!(test(&ids[0]).await, json!({ "sent": true }));
+    let (_, head, b) = rx.recv().unwrap();
+    assert!(head.starts_with("POST /services/T0/B0/SLACKSECRET HTTP/1.1") && head.contains("Host: hooks.slack.com"), "{head}");
+    assert!(b["text"].as_str().unwrap().starts_with("aiscouter: ") && b["blocks"][0]["type"] == "header", "{b}");
+    assert_eq!(test(&ids[1]).await, json!({ "sent": true }), "Workflows answers 202");
+    let (_, head, b) = rx.recv().unwrap();
+    assert!(head.contains("sig=TEAMSECRET") && head.contains("api.powerplatform.com"), "{head}");
+    assert_eq!((b["type"].as_str(), b["attachments"][0]["contentType"].as_str(), b["attachments"][0]["content"]["type"].as_str()), (Some("message"), Some("application/vnd.microsoft.card.adaptive"), Some("AdaptiveCard")));
+    // A name stays a name: no mention, link or formatting, and no mail domain.
+    let evil = "<!channel> *b* [x](https://evil.test) & joe@mail.example.com";
+    for id in &ids {
+        send(id, vec![evil.into()]);
+        notify::deliver(&f.st).await;
+    }
+    let b = rx.recv().unwrap().2;
+    let text = b["text"].as_str().unwrap();
+    assert!(!text.contains('<') && !text.contains('*') && text.contains("&amp;") && b["mrkdwn"] == false, "{b}");
+    assert!(b["blocks"].as_array().unwrap().iter().filter(|x| x.to_string().contains("evil.test")).all(|x| x["text"]["type"] == "plain_text"), "{b}");
+    assert!(!b.to_string().contains("mail.example.com"), "{b}");
+    let b = rx.recv().unwrap().2;
+    assert!(!b.to_string().contains("mail.example.com") && !b.to_string().contains("\"TextBlock\"") && !b.to_string().contains("\"entities\""), "{b}");
+    assert!(b.to_string().contains("[x](https://evil.test)"), "shown as it is, in a block without Markdown: {b}");
+    assert_eq!(left(), 0);
+    // Busy or broken: again later. Refused: not again.
+    for (id, stays) in [(&ids[0], 1), (&ids[1], 1), (&ids[0], 0), (&ids[1], 0)] {
+        send(id, vec!["a".into()]);
+        notify::deliver(&f.st).await;
+        rx.recv().unwrap();
+        assert_eq!(left(), stays);
+        f.st.db.lock().unwrap().execute("DELETE FROM outbox", []).unwrap();
+    }
+    let v = f.go("admin", "GET", "/api/v1/notices/shared", "").await.1;
+    assert!(!v.to_string().contains("SECRET") && v.to_string().contains("http_error (400)") && v.to_string().contains("http_error (403)"), "{v}");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn generic_webhooks_go_only_where_they_may() {
     let (addr, rx) = chat(&[]);
@@ -1044,7 +1109,7 @@ async fn generic_webhooks_go_only_where_they_may() {
         let b = json!({ "kind": "google_chat", "name": "C", "url": url }).to_string();
         assert_eq!(f.go("admin", "POST", "/api/v1/notices/shared/channels", &b).await.1["code"], "invalid_chat_url");
     }
-    assert_eq!(f.go("admin", "POST", "/api/v1/notices/shared/channels", r#"{"kind":"slack","name":"C","url":"https://x.test/"}"#).await.1["code"], "invalid_kind");
+    assert_eq!(f.go("admin", "POST", "/api/v1/notices/shared/channels", r#"{"kind":"other","name":"C","url":"https://x.test/"}"#).await.1["code"], "invalid_kind");
 }
 
 #[tokio::test]

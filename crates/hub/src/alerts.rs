@@ -400,7 +400,7 @@ pub fn forget_account(conn: &Connection, id: &str) -> rusqlite::Result<()> {
 pub struct Channel {
     pub id: String,
     pub owner: String,
-    /// `google_chat` or `generic`.
+    /// `google_chat`, `slack`, `teams` or `generic`.
     pub kind: String,
     pub name: String,
     /// The whole address is a secret. Empty after restoring a backup without

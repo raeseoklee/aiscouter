@@ -35,7 +35,7 @@ function nfTo(o, to, p) {
   const P = o.people || (ADM.d.people ? ADM.d.people.people : []), G = o.group ? [o.group] : ADM.d.groups ? ADM.d.groups.groups : [];
   const some = to.admins || to.groups.length || to.people.length, names = chan.filter(c => to.channels.includes(c.id)).map(c => c.name).concat(to.admins ? t("nf_admins") : [], G.filter(g => to.groups.includes(g.id)).map(g => (o.group ? t("nf_members", g.name) : t("why_group", g.name))), P.filter(u => to.people.includes(u.id)).map(u => u.name)).join(", ");
   const none = !names || (some && !to.in_app && !(to.mail && o.mail) && !to.channels.length);
-  return h("div", { class: "nf-to" }, h("div", null, h("span", { class: "lb" }, t("nf_to")), " ", none ? h("span", { class: "bad" }, t(names ? "nf_way0" : "nf_to0")) : names), nfFold(o.id + p + "to", t("nf_tochg"), chan.length ? h("div", { class: "ckrow" }, chan.map(c => tick(to.channels, c.id, c.name + " (" + t(c.kind === "google_chat" ? "n_g" : "n_gen") + ")", c.id))) : null,
+  return h("div", { class: "nf-to" }, h("div", null, h("span", { class: "lb" }, t("nf_to")), " ", none ? h("span", { class: "bad" }, t(names ? "nf_way0" : "nf_to0")) : names), nfFold(o.id + p + "to", t("nf_tochg"), chan.length ? h("div", { class: "ckrow" }, chan.map(c => tick(to.channels, c.id, c.name + " (" + kindName(c) + ")", c.id))) : null,
     h("div", { class: "ckrow" }, o.group ? null : nfCheck(o, to, "admins", t("nf_admins"), "", p + "adm"), G.map(g => tick(to.groups, g.id, o.group ? t("nf_members", g.name) : t("why_group", g.name), g.id))),
     P.filter(u => to.people.includes(u.id)).map(u => h("div", { class: "ck" }, h("span", null, u.name), acBtn("plain", "×", () => o.save(() => flipId(to.people, u.id, false)), { "aria-label": t("nf_rm", u.name) }))), pick(t("nf_pick"), P.filter(u => !to.people.includes(u.id)).map(u => [u.id, u.name]), id => o.save(() => to.people.push(id)), o.id + p + "pick"),
     h("div", { class: "ckrow" }, h("span", { class: "ck lb" }, t("nf_ways")), ways), h("p", { class: "hintp" }, t("nf_toh"))));
@@ -62,31 +62,35 @@ function putPlan(url, body, done, fail) {
   PUTS.last = PUTS.last.then(async () => { try { const r = await apiCall("PUT", url, json); if (n === PUTS.n) done(r); } catch (e) { if (n === PUTS.n) { await tell(errText(e)); fail(); } } });
 }
 
-/* ---- where notices go: a Google Chat space or (admins) another address ----
+/* kind of a channel: its name, where its address comes from, how that looks */
+const KINDS = { google_chat: ["n_g", "n_where", "https://chat.googleapis.com/v1/spaces/…"], slack: ["n_slack", "n_slack_h", "https://hooks.slack.com/services/…"], teams: ["n_teams", "n_teams_h", "https://….api.powerplatform.com/…"], generic: ["n_gen", "n_gen_h", "https://"] };
+const kindName = c => (KINDS[c.kind] ? t(KINDS[c.kind][0]) : c.kind);
+/* ---- where notices go: Google Chat, Slack, Teams or (admins) another address ----
    c: the channel or null for a new one; o: url, shared, edit, setEdit(id), reload() */
 function chanBox(c, o) {
   const name = c ? c.name : t("n_addsp"), id = c ? c.id : "new", edit = o.edit === id || (c && !c.url_set), box = h("section", { class: "box", "aria-label": name }), at = o.url + "/channels" + (c ? "/" + encodeURIComponent(c.id) : ""), say = h("div", { class: "err", role: "alert" });
   const run = async fn => { try { await fn(); await o.reload(); } catch (e) { await tell(errText(e)); await o.reload(); } };
   let kind = c ? c.kind : "google_chat";
-  box.append(h("div", { class: "chh" }, h("h4", null, name), c ? check(h("span", null, t("n_on")), c.enabled, v => run(() => apiCall("PATCH", at, { enabled: v })), null, "on:" + id) : null), h("p", { class: "quiet" }, t(kind === "google_chat" ? "n_g" : "n_gen")));
+  addKids(box, [h("div", { class: "chh" }, h("h4", null, name), c ? check(h("span", null, t("n_on")), c.enabled, v => run(() => apiCall("PATCH", at, { enabled: v })), null, "on:" + id) : null), c ? h("p", { class: "quiet" }, kindName(c)) : null]);
   if (!edit) {
     const test = acBtn("", t("n_test"), async () => { test.disabled = true; try { await apiPost(at + "/test"); } catch (e) { await tell(errText(e)); } await o.reload(); }, { "data-f": "ts:" + id, "aria-label": name + ": " + t("n_test") });
     const GS = o.shared && ADM.d.groups ? ADM.d.groups.groups : [], cg = c.groups || [];
-    const allow = GS.length && c.kind === "google_chat" ? h("div", { style: { marginTop: "12px" } }, h("div", { class: "quiet" }, t("n_cgrp")), h("div", { class: "ckrow" }, GS.map(g => check(h("span", null, g.name), cg.includes(g.id), on => run(() => apiCall("PATCH", at, { groups: on ? cg.concat(g.id) : cg.filter(x => x !== g.id) })), null, "cg:" + id + ":" + g.id)))) : null;
+    const allow = GS.length && c.kind !== "generic" ? h("div", { style: { marginTop: "12px" } }, h("div", { class: "quiet" }, t("n_cgrp")), h("div", { class: "ckrow" }, GS.map(g => check(h("span", null, g.name), cg.includes(g.id), on => run(() => apiCall("PATCH", at, { groups: on ? cg.concat(g.id) : cg.filter(x => x !== g.id) })), null, "cg:" + id + ":" + g.id)))) : null;
     addKids(box, [h("dl", { class: "facts2" }, h("dt", null, t("n_url")), h("dd", null, c.url_hint), h("dt", null, t("n_last")), h("dd", { role: "status", class: c.last_error ? "badt" : null }, c.last_at ? (c.last_error ? t("n_bad", fmtAgo(Date.now() - ts(c.last_at)), lastErr(c.last_error)) : t(c.plain_text ? "n_ok_plain" : "n_ok", fmtAgo(Date.now() - ts(c.last_at)))) : t("n_unt"))),
       allow, h("div", { class: "acts-r", style: { marginTop: "14px" } }, test, acBtn("plain", t("n_edit"), () => o.setEdit(id), { "data-f": "ed:" + id, "aria-label": name + ": " + t("n_edit") }), acBtn("plain", t("n_delsp"), async () => { if (await ask(t("n_delsp_h", name), t("n_delsp_p"), null, t("n_delsp"), null, true)) run(() => apiPost(at + "/delete")); }, { "aria-label": name + ": " + t("n_delsp") }))]);
     return box;
   }
-  const nm = field("chN" + id, t("n_sp"), "", { autocomplete: "off", maxlength: 40 }), u = field("chU" + id, t("n_url"), "", { autocomplete: "off", spellcheck: "false", "data-f": "chU" + id }), hint = h("p", { class: "hintp" }), pv = h("input", { type: "checkbox", checked: !!(c && c.allow_private) }), priv = h("label", { class: "ck" }, pv, h("span", null, t("n_priv"))), alt = o.shared && !c ? linkBtn("", () => { kind = kind === "google_chat" ? "generic" : "google_chat"; say.textContent = ""; draw(); }) : null;
+  const nm = field("chN" + id, t("n_sp"), "", { autocomplete: "off", maxlength: 40 }), u = field("chU" + id, t("n_url"), "", { autocomplete: "off", spellcheck: "false", "data-f": "chU" + id }), hint = h("p", { class: "hintp" }), pv = h("input", { type: "checkbox", checked: !!(c && c.allow_private) }), priv = h("label", { class: "ck" }, pv, h("span", null, t("n_priv")));
+  const kinds = c ? null : h("div", { role: "radiogroup", "aria-label": t("n_kind") }, h("div", { class: "quiet" }, t("n_kind")), h("div", { class: "ckrow" }, Object.keys(KINDS).filter(k => k !== "generic" || o.shared).map(k => h("label", { class: "ck" }, h("input", { type: "radio", name: "chK", checked: k === kind, "data-f": "chK:" + k, on: { change: () => { kind = k; say.textContent = ""; draw(); } } }), h("span", null, t(KINDS[k][0]))))));
   nm.i.value = c ? c.name : ""; nm.i.setAttribute("data-f", "chN" + id);
-  const draw = () => { const g = kind === "google_chat"; hint.textContent = t(g ? "n_where" : "n_gen_h"); if (alt) { alt.className = "link alt"; alt.textContent = t(g ? "n_to_gen" : "n_to_g"); } priv.hidden = g; u.i.placeholder = c && c.url_set ? t("n_keep") : g ? "https://chat.googleapis.com/v1/spaces/…" : "https://"; }; draw();
+  const draw = () => { const K = KINDS[kind] || KINDS.generic; hint.textContent = t(K[1]); priv.hidden = kind !== "generic"; u.i.placeholder = c && c.url_set ? t("n_keep") : K[2]; }; draw();
   const save = acBtn("primary", t("ac_save"), async () => {
     const n = nm.i.value.trim(), url = u.i.value.trim(); if (!n) { say.textContent = t("n_need_n"); nm.i.focus(); return; } if (!url && !(c && c.url_set)) { say.textContent = t("n_need_url"); u.i.focus(); return; }
     const b = { name: n }; if (url) b.url = url; if (kind === "generic") b.allow_private = pv.checked; if (!c) b.kind = kind;
     save.disabled = true; say.textContent = "";
     try { const r = await apiCall(c ? "PATCH" : "POST", at, b); o.setEdit(null); await o.reload(c ? null : r); } catch (e) { say.textContent = errText(e); save.disabled = false; }
   });
-  box.append(h("div", null, nm.row), h("div", null, u.row), hint, priv, h("p", { class: "hintp" }, t("n_hid"))); if (alt) box.append(alt); if (c && !c.url_set) box.prepend(h("p", { class: "bad" }, t("n_again")));
+  if (kinds) box.append(kinds); box.append(h("div", null, nm.row), h("div", null, u.row), hint, priv, h("p", { class: "hintp" }, t("n_hid"))); if (c && !c.url_set) box.prepend(h("p", { class: "bad" }, t("n_again")));
   box.append(say, h("div", { class: "acts-r" }, save, !c || c.url_set ? acBtn("", t("ac_cancel"), () => { o.setEdit(null); o.reload(); }) : null));
   box.addEventListener("input", () => { if (o.dirty) o.dirty(); }); box.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing && e.target.matches("input.in")) { e.preventDefault(); save.click(); } });
   return box;

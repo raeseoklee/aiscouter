@@ -14,6 +14,7 @@ pub mod password;
 pub mod people;
 pub mod ranges;
 pub mod registry;
+pub mod report;
 pub mod settings;
 pub mod share;
 pub mod transfer;

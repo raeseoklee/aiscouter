@@ -32,7 +32,7 @@ pub fn open(dir: &std::path::Path) -> rusqlite::Result<Connection> {
 /// Tables that go into a backup, with their columns, for copying one database
 /// into another. The first [`BEFORE_PEOPLE`] are all that a backup from before
 /// people existed has.
-pub const TABLES: [(&str, &str); 21] = [
+pub const TABLES: [(&str, &str); 22] = [
     ("accounts", "account_id, provider, label, email, plan, status, error, collected_at, agent_version, windows, last_ok_at, updated_at, reset_credits, org, spend"),
     ("samples", "account_id, kind, t, used_percent, resets_at"),
     ("managed", "account_id, provider, label, enabled, created_at, sort, deleted_at, keep_history, delete_ready, purged_at, owner, group_id"),
@@ -54,6 +54,7 @@ pub const TABLES: [(&str, &str); 21] = [
     ("shares", "account_id, target"),
     ("group_managers", "group_id, person_id"),
     ("channel_groups", "channel_id, group_id"),
+    ("plan_prices", "account_id, amount, currency"),
 ];
 pub const BEFORE_PEOPLE: usize = 4;
 
@@ -135,6 +136,7 @@ fn init_in(conn: &Connection) -> rusqlite::Result<()> {
     audit::init(conn)?;
     alerts::init(conn)?;
     crate::watches::init(conn)?;
+    crate::report::init(conn)?;
     registry::init(conn)
 }
 
@@ -319,6 +321,7 @@ pub fn erase_account(conn: &mut Connection, id: &str) -> rusqlite::Result<()> {
     }
     people::forget_item(&tx, people::ACCOUNT, id)?;
     crate::watches::forget_account(&tx, id)?;
+    crate::report::set_price(&tx, id, None)?;
     tx.commit()
 }
 

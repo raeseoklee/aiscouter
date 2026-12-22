@@ -7,6 +7,7 @@ mod notify;
 mod people_api;
 mod places;
 mod reach;
+mod report_api;
 mod stats;
 mod team;
 mod auto;
@@ -63,6 +64,7 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/api.js"),
     include_str!("../web/page/demo.js"),
     include_str!("../web/page/demo-people.js"),
+    include_str!("../web/page/demo-report.js"),
     include_str!("../web/page/model.js"),
     include_str!("../web/page/forecast.js"),
     include_str!("../web/page/list.js"),
@@ -79,6 +81,7 @@ const DASHBOARD: &str = concat!(
     include_str!("../web/page/team.js"),
     include_str!("../web/page/auto.js"),
     include_str!("../web/page/admin.js"),
+    include_str!("../web/page/report.js"),
     include_str!("../web/page/help.js"),
     include_str!("../web/page/boot.js"),
     include_str!("../web/page/end.html"),
@@ -1381,6 +1384,9 @@ pub(crate) fn table() -> Vec<Route> {
         r("PUT", "/api/v1/team/{id}/notices", Me, put(team::notices_put)),
         r("PUT", "/api/v1/team/{id}/notices/accounts/{acct}", Me, put(team::notices_item)),
         r("GET", "/api/v1/team/{id}/audit", Me, get(team::audit_list)),
+        r("GET", "/api/v1/team/{id}/report", Me, get(report_api::group)),
+        r("GET", "/api/v1/report", Admin, get(report_api::all)),
+        r("PUT", "/api/v1/report/prices/{id}", Admin, put(report_api::set_price)),
         r("POST", "/api/v1/grants", Admin, post(p::grant)),
         r("GET", "/api/v1/shared", Admin, get(p::shared)),
         r("PATCH", "/api/v1/shared/use", Admin, patch(p::use_rules)),
@@ -1686,6 +1692,8 @@ mod auto_tests;
 mod hook_tests;
 #[cfg(test)]
 mod forecast_tests;
+#[cfg(test)]
+mod report_tests;
 #[cfg(test)]
 mod people_tests;
 #[cfg(test)]
@@ -2343,6 +2351,20 @@ pub(crate) mod tests {
         let (none, _) = test_app_cfg(Some("s3cret"), None, false, Some(GW_TOKEN));
         let (c, _) = unlock_token(&none, "198.51.100.24", "").await;
         assert_eq!(c, StatusCode::FORBIDDEN, "no login password configured");
+    }
+
+    /// The page is one script made of many files: a name used twice at the top
+    /// level replaces the first one without a word.
+    #[test]
+    fn no_function_of_the_page_replaces_another() {
+        let mut seen = std::collections::HashSet::new();
+        for l in page_html().lines() {
+            let l = l.strip_prefix("async ").unwrap_or(l);
+            let Some(rest) = ["function ", "const ", "let "].iter().find_map(|k| l.strip_prefix(k)) else { continue };
+            let name: String = rest.chars().take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '$')).collect();
+            assert!(name.is_empty() || seen.insert(name.clone()), "{name} is there twice");
+        }
+        assert!(seen.len() > 300, "{}", seen.len());
     }
 
     #[tokio::test]

@@ -38,6 +38,7 @@ aiscouter is a self-hosted dashboard for people and teams who use Claude Code an
 - Has a monitor mode for a wall display: every account on one screen, no email addresses, opened by a link that needs no sign-in and can be revoked. Somebody who signs in on it can mark an account as in use from the wall: with a mouse the buttons appear when a tile is pointed at; on a touch screen a tap on a tile asks first, for example "Start using …?".
 - Works on small screens: below 1200 pixels the list keeps four columns and filters and sort move into one "Filter & sort" button; below 600 pixels each account is one block and its details open full screen.
 - Has a manual with a table of contents at `/help` (the question-mark button). Admins get the admin manual and can switch to the user manual, group managers the user manual with a chapter for their group, users the user manual. Monitor mode and monitor links do not show it.
+- Reports how well subscriptions are used over the last 4, 8 or 12 weeks, per account and per group: which have room to spare, which are too small, and, with a monthly price entered, the unused share of it for reference. Admins see everything, group managers their own group. CSV download.
 - Adds weekly statistics: consumption per day, limit hits and an hourly heatmap.
 - Runs one small process per account, so a problem with one account never stops the others.
 - Moves to another machine with one encrypted file, logins and history included.

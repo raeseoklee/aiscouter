@@ -4,3 +4,11 @@
 .runs2 .runs{font-size:var(--t-s)}
 .mt-r .runs,.mt-5 .runs{flex:none;font-size:inherit}
 .mt-r:has(.runs){gap:calc(var(--u)*4px);font-size:calc(var(--u)*12px)}
+/* the usage report */
+#adm .rp-span{margin:0}
+.rp-pr{display:flex;gap:8px} .rp-pr .in{flex:1;min-width:0} .rp-pr .sel{flex:none;width:auto}
+#adm .rp-e{display:block;font-size:12px}
+#adm .t .rp-tot td{border-top:1px solid var(--line);background:var(--head);font-weight:600}
+#adm .a-pct.near{color:var(--warn)}
+.tag.rp-short{background:var(--warn-bg);color:var(--warn-ink)}
+.tag.rp-room{background:var(--tag-bg);color:var(--tag-ink)}

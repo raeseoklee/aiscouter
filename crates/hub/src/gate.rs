@@ -340,6 +340,8 @@ pub fn refuse(code: &'static str) -> Response {
         "board_session" => (S::FORBIDDEN, "not from a wall-screen session; sign in on your own device"),
         "too_many_tokens" => (S::CONFLICT, "there are as many personal tokens as allowed (5)"),
         "unknown_token" => (S::NOT_FOUND, "no such token"),
+        "invalid_weeks" => (S::UNPROCESSABLE_ENTITY, "weeks has to be 4, 8 or 12"),
+        "invalid_price" => (S::UNPROCESSABLE_ENTITY, "a price is an amount from 0 and a currency of three letters"),
         "invalid_minutes" => (S::UNPROCESSABLE_ENTITY, "minutes have to be between 1 and 1440"),
         "too_many_creations" => (S::TOO_MANY_REQUESTS, "too many accounts were added in a short time; try again later"),
         "unknown_account" => (S::NOT_FOUND, "unknown account"),

@@ -390,6 +390,7 @@ pub fn forget_owner(conn: &Connection, person: &str) -> rusqlite::Result<()> {
 
 pub fn forget_account(conn: &Connection, id: &str) -> rusqlite::Result<()> {
     crate::watches::forget_account(conn, id)?;
+    crate::report::set_price(conn, id, None)?;
     for (t, c) in [("notice_items", "account_id"), ("usage_state", "account_id"), ("incidents", "key")] {
         conn.execute(&format!("DELETE FROM {t} WHERE {c} = ?1"), [id])?;
     }

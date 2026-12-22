@@ -88,7 +88,7 @@ fn setup(name: &str) -> (PathBuf, Config) {
 }
 
 fn job() -> Job {
-    Job { session_id: "s1".into(), account_id: "claude-01".into(), provider: "claude".into() }
+    Job { session_id: "s1".into(), account_id: "claude-01".into(), provider: "claude".into(), base_url: None }
 }
 
 fn acct(cfg: &Config) -> PathBuf {

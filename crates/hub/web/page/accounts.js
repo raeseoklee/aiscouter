@@ -94,7 +94,7 @@ function acRow(m) {
   }
   const [text, bad] = acState(m), a = acctById(id), p = a && problemOf(a), ops = h("div", { class: "ops" });
   if (!m.deleting) {
-    if (a && m.enabled && (p === "new" || p === "auth") && loginReady(a) && !lgActiveFor(id)) ops.append(acBtn("", t("lg_login"), () => { closeAccounts(); beginLogin(a); }, Object.assign({ "data-f": "in:" + id }, lab("lg_login"))));
+    if (a && m.enabled && (p === "new" || p === "auth") && loginReady(a) && !lgActiveFor(id)) ops.append(acBtn("", t(metered(a) ? "lk_enter" : "lg_login"), () => { closeAccounts(); beginLogin(a); }, Object.assign({ "data-f": "in:" + id }, lab(metered(a) ? "lk_enter" : "lg_login"))));
     if (acOwn()) ops.append(acBtn("plain", t("sr_btn"), () => { AC.share = id; AC.pickShare = null; acShow("share"); }, Object.assign({ "data-f": "sh:" + id }, lab("sr_btn"))));
     ops.append(
       acBtn("plain", t("ac_rename"), () => { AC.edit = id; AC.draftName = name; AC.msg = ""; acRender("edit"); }, Object.assign({ "data-f": "ren:" + id }, lab("ac_rename"))),
@@ -149,7 +149,9 @@ function acAdd(ui) {
     clear(pre).append(h("p", { role: "status" }, over ? t("ac_over", cap, have) + (leaving ? " " + t("ac_over_del") : "") : many ? t("ac_many") : L.length ? tm("ac_pre", L.length) : tm("ac_pre0")), h("ul", null, L.slice(0, 200).map(x => h("li", { class: x.no ? "no" : null }, provIcon(AC.prov), h("span", { class: "nm" }, x.name), x.why ? h("small", null, t(x.why)) : null))));
     go.textContent = L.length ? tm("ac_go", L.length) : tm("ac_go0"); go.disabled = AC.busy || !L.length || many || L.some(x => x.no);
   };
-  const pick = () => segBtns(seg, LOGIN_PROVIDERS.map(p => [p, [provIcon(p), provName(p)]]), AC.prov, p => { AC.prov = p; pick(); draw(); });
+  /* LiteLLM runs somewhere of one's own: without its address (admin settings) there is nothing to add */
+  const lite = !!(state.loginCfg && state.loginCfg.litellm), offer = LOGIN_PROVIDERS.filter(p => p !== "litellm" || lite), about = h("p", { class: "hintp" }); if (!offer.includes(AC.prov)) AC.prov = "claude";
+  const pick = () => { about.textContent = isKeyProv(AC.prov) ? t("lk_one") : !lite && isAdmin() ? t("lk_nourl") : ""; about.hidden = !about.textContent; segBtns(seg, offer.map(p => [p, [provIcon(p), provName(p)]]), AC.prov, p => { AC.prov = p; pick(); draw(); }); };
   async function submit() {
     const names = acDraft().map(x => x.name); if (!names.length) return;
     const req = acDo("POST", "/bulk", Object.assign({ accounts: names.map(label => ({ provider: AC.prov, label })) }, AC.scope === "shared" ? { scope: "shared", groups: [...gs] } : AC.scope === "group" ? { scope: "group", group: AC.group } : acOwn() ? { scope: "own" } : null)); draw();
@@ -159,7 +161,7 @@ function acAdd(ui) {
   ta.addEventListener("input", () => { AC.draft = ta.value; draw(); });
   pick(); draw();
   if (isPerson()) ui.sub.textContent = AC.scope === "group" ? t("ac_is_group", ((ME.d.manages || []).find(g => g.id === AC.group) || { name: (TM.d && TM.d.name) || "" }).name) : t(acOwn() ? "ac_is_own" : "ac_is_shared");
-  ui.body.append(acMsg(), acOwn() ? notice : "", h("div", { class: "fld", style: { marginTop: 0 } }, t("ac_prov")), seg, h("label", { class: "fld", for: "acNames" }, t("ac_names"), " ", h("span", null, t("ac_names_h"))), ta, pre);
+  ui.body.append(acMsg(), acOwn() ? notice : "", h("div", { class: "fld", style: { marginTop: 0 } }, t("ac_prov")), seg, about, h("label", { class: "fld", for: "acNames" }, t("ac_names"), " ", h("span", null, t("ac_names_h"))), ta, pre);
   if (G.length) ui.body.append(h("div", { class: "fld" }, t("sh_grp"), " ", h("span", null, "(" + t("sh_grp_h") + ")")), h("div", { class: "ckrow" }, G.map(g => check(h("span", null, g.name), gs.has(g.id), on => (on ? gs.add(g.id) : gs.delete(g.id)), null, "ag:" + g.id))));
   ui.foot.append(acBtn("", t("ac_back"), () => acShow("list")), go);
 }
@@ -182,9 +184,10 @@ function acShare(ui) {
 function acMade(ui) {
   const L = AC.made, can = L.map(m => acctById(m.account_id)).filter(a => a && loginReady(a));
   ui.title.textContent = tm("ac_made", L.length);
-  ui.body.append(h("p", null, t("ac_made_p")), can.length ? "" : h("p", { class: "quiet", style: { marginTop: "8px" } }, t("ac_nologin")), h("div", { class: "ac-pre" }, h("ul", null, L.map(m => h("li", null, provIcon(m.provider), h("span", { class: "nm" }, acName(m)))))));
+  const keys = L.length && L.every(m => isKeyProv(m.provider));
+  ui.body.append(h("p", null, t(keys ? "lk_made_p" : "ac_made_p")), can.length ? "" : h("p", { class: "quiet", style: { marginTop: "8px" } }, t("ac_nologin")), h("div", { class: "ac-pre" }, h("ul", null, L.map(m => h("li", null, provIcon(m.provider), h("span", { class: "nm" }, acName(m)))))));
   ui.foot.append(acBtn("", t(can.length ? "ac_later" : "ac_close"), () => acShow("list"), can.length ? {} : { "data-first": true }));
-  if (can.length) ui.foot.append(acBtn("primary", t("ac_login"), async () => { if (!(await ensureUnlocked())) return; closeAccounts(); LGS.hidden = false; loginMany(can.map(a => a.account_id)); }, { "data-first": true }));
+  if (can.length) ui.foot.append(acBtn("primary", t(keys ? "lk_now" : "ac_login"), async () => { if (!(await ensureUnlocked())) return; closeAccounts(); LGS.hidden = false; loginMany(can.map(a => a.account_id)); }, { "data-first": true }));
 }
 function acDelete(ui) {
   const m = AC.del, opt = (v, k, on) => { const i = h("input", { type: "radio", name: "acKeep", value: v, checked: on }); return h("label", { class: "opt" }, i, h("span", null, t(k)), h("small", null, t(k + "_d"))); };

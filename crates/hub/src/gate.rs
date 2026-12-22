@@ -374,6 +374,7 @@ pub fn refuse(code: &'static str) -> Response {
         "is_admin" => (S::CONFLICT, "an admin manages every group already"),
         "too_many" => (S::CONFLICT, "there are too many of these"),
         "no_url" => (S::CONFLICT, "the address of this channel has to be entered again"),
+        "no_litellm_url" => (S::CONFLICT, "an admin has to set the address of LiteLLM first"),
         "no_smtp" => (S::CONFLICT, "no mail server is configured"),
         "too_many_sends" => (S::TOO_MANY_REQUESTS, "too many messages; try again later"),
         "too_many_accounts" => (S::INSUFFICIENT_STORAGE, "account limit reached (AISCOUTER_MAX_ACCOUNTS)"),

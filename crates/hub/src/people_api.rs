@@ -1135,7 +1135,7 @@ fn settings_json(c: &Connection, st: &AppState, conn: &gate::Conn) -> Did<Value>
         // With Docker Desktop all clients come from one address.
         "client_addresses_shared": st.reach.shared(&st.cfg, conn),
         "audit_days": s.audit_days, "public_url": s.public_url, "public_url_default": st.cfg.public_url, "language": s.lang,
-        "icon_base": s.icon_base, "icon_base_default": settings::ICONS, "board_columns": s.board_columns,
+        "icon_base": s.icon_base, "icon_base_default": settings::ICONS, "board_columns": s.board_columns, "litellm_url": s.litellm_url,
         "smtp": smtp.transpose()?, "notice_defaults": alerts::defaults(c)?.as_default(),
     }))
 }
@@ -1170,6 +1170,8 @@ struct Change {
     smtp_password: Option<Option<String>>,
     notice_defaults: Option<alerts::Plan>,
     board_columns: Option<i64>,
+    #[serde(default, deserialize_with = "given")]
+    litellm_url: Option<Option<String>>,
 }
 
 pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Caller>, b: Bytes) -> Reply {
@@ -1187,6 +1189,7 @@ pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Ca
         return Err(refuse("invalid_smtp_password"));
     }
     let url = b.public_url.map(|u| u.filter(|u| !u.trim().is_empty()).map(|u| settings::clean_url(&u)).transpose()).transpose().map_err(failed)?;
+    let litellm = b.litellm_url.map(|u| u.filter(|u| !u.trim().is_empty()).map(|u| settings::clean_service_url(&u)).transpose()).transpose().map_err(failed)?;
     let icons = b.icon_base.map(|u| u.map(|u| settings::clean_icon_base(&u)).transpose()).transpose().map_err(failed)?;
     let smtp = b.smtp.map(|s| s.map(Smtp::clean).transpose()).transpose().map_err(failed)?;
     let (by, s2, conn) = (c.actor(), st.clone(), c.conn.clone());
@@ -1228,6 +1231,10 @@ pub async fn settings_set(State(st): State<AppState>, Extension(c): Extension<Ca
         if let Some(n) = b.board_columns.filter(|n| *n != old.board_columns) {
             settings::set(c, "board_columns", &n)?;
             log("board_columns", &[&n.to_string()])?;
+        }
+        if let Some(u) = litellm.filter(|u| *u != old.litellm_url) {
+            settings::set(c, "litellm_url", &u)?;
+            log(if u.is_some() { "litellm_url" } else { "litellm_off" }, &[u.as_deref().unwrap_or("")])?;
         }
         if let Some(n) = b.audit_days.filter(|n| *n != old.audit_days) {
             settings::set(c, "audit_days", &n)?;

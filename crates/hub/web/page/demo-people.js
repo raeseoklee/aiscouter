@@ -39,7 +39,7 @@ const DEMO_P = (() => {
   const why = (u, id) => groups.filter(g => g.people.includes(u.id) && (g.items.includes(id) || owned.get(id) === g.id)).map(g => ({ group_id: g.id, group: g.name })).concat(u.items.includes(id) ? [{ direct: true }] : []);
   /* whose own account `v` may look at, and why: groups, null = everybody */
   const given = (v, a) => { const s = shares.get(a.id), o = user(a.owner); if (!s || !o || o.state !== "active" || o.id === v.id) return []; return (s.all ? [null] : []).concat(groups.filter(g => s.groups.includes(g.id) && g.people.includes(v.id)).map(g => g.name)); };
-  const open = a => !a.owner || (shares.has(a.id) && (shares.get(a.id).all || shares.get(a.id).groups.length > 0));
+  const open = a => !isKeyProv(a.provider) && (!a.owner || (shares.has(a.id) && (shares.get(a.id).all || shares.get(a.id).groups.length > 0)));
   const sees = a => { if (mon() || old()) return !a.owner; const v = viewer(); return !!v && (v.role === "admin" || a.owner === v.id || (a.owner ? given(v, a).length : why(v, a.id).length) > 0); };
   const bad = (status, code, more) => Object.assign(new Error("HTTP " + status), { status, body: Object.assign({ code, error: code }, more) });
   const note = (kind, action, ...args) => log.unshift({ id: 1000 + ++uid, at: iso(Date.now()), who: me ? user(me).name : "", kind, action, args: args.map(String) });

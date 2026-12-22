@@ -49,6 +49,11 @@ impl Http {
         Self::build(true)
     }
 
+    /// Also talks plain http: for an address an admin entered that way.
+    pub fn plain_allowed() -> Self {
+        Self::build(false)
+    }
+
     /// Test client that may talk plain http to a local fake server.
     #[cfg(any(test, feature = "fake-vendor"))]
     pub fn new_insecure() -> Self {

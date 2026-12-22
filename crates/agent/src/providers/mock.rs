@@ -47,6 +47,7 @@ impl Provider for Mock {
             email: None,
             org: None,
             reset_credits: None,
+            spend: None,
             plan: Some(plan.to_string()),
             windows: vec![
                 Window {

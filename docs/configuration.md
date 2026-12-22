@@ -247,6 +247,20 @@ Rules:
 - Until an account is logged in it shows `auth_error` ("not logged in"). A new login is picked up without a restart: while an account is not logged in, or while a login lock is held, the collector checks the lock and its credential file locally every 3 seconds (no network) and collects as soon as the lock is gone and the file has changed. A rejected credential is not sent to the vendor again before the file changes or the normal interval is due.
 - After a web login the dashboard shows the account as "logged in, checking usage" (`login_state: syncing`, at most 120 seconds) until its next snapshot arrives, instead of "re-login needed".
 
+### API keys (OpenRouter, LiteLLM)
+
+One key is one account. No CLI runs: press "Enter key", paste the key, and the gateway writes it to `/accounts/<account_id>/api-key.json` (mode 0600). The page never shows it again. Keys can only be entered on the page, not from a terminal.
+
+| Provider | What is read | Notes |
+|---|---|---|
+| OpenRouter | `GET https://openrouter.ai/api/v1/key` | Any key can read its own data. Limits that reset do so at midnight UTC, weekly ones on Monday. |
+| LiteLLM | `GET <address>/key/info` | Use a virtual key: the master key has no record of its own. If a key may only call model routes, allow `/key/info` for it. |
+
+- An admin sets the address of LiteLLM under "Settings > API services". Without it nobody can add a LiteLLM key. A key goes only to the address it was saved with, so enter the keys again after a change.
+- With an `http` address the key travels unencrypted. An `https` address needs a certificate from a public authority; the collector does not read a private CA.
+- A key without a budget shows amounts only, never 0%. LiteLLM calculates its amounts itself, and the bill can differ.
+- A budget uses the weekly rule for its notices. API keys have no in-use mark and are not part of the weekly statistics.
+
 ### Web login requirements
 
 - `AISCOUTER_GATEWAY_TOKEN` is set in `.env`, and `AISCOUTER_LOGIN_PASSWORD` until there is an admin (also set `AISCOUTER_VIEW_PASSWORD` if other people can reach the page), and `AISCOUTER_WEB_LOGIN` is not `off`. Otherwise `/api/v1/login/config` reports web login as disabled, with a reason.

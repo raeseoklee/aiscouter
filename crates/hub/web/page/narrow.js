@@ -36,6 +36,13 @@ function mbEl(a, g, now) {
     use ? h("div", { class: "mb-u" }, use) : null);
 }
 
+/* an API key: the amount, the bar of its budget and the reset; the same block on a phone and a tablet */
+function mbApi(a, now) {
+  const open = state.expanded.has(a.account_id), s = spendOf(a, now);
+  return h("article", { class: "mb" + (open ? " open" : ""), "data-id": a.account_id, on: { click: rowClick(a) } },
+    h("div", { class: "mb-h" }, h("div", { class: "mb-a" }, h("div", { class: "mb-n" }, nameBtn(a, open), acctTag(a)), h("div", { class: "pv-l" }, h("span", { class: "pvn" }, provIcon(a.provider), provName(a.provider)), planText(a) ? h("span", { class: "plan" }, planText(a)) : null))),
+    spendCell(a, now, isPaused(a), true), s && s.rest.length ? spendMore(a, now) : null);
+}
 /* waiting: icon, name, why and plan, the countdown and when it opens, the bell for "열리면 알림" */
 function watchIco(a) {
   const b = watchBtn(a, "ico"); if (!b) return null;
@@ -68,9 +75,9 @@ function rowT(a, g, now) {
   const w = a.week || a.five, fr = w ? futureReset(w, now) : null;
   const td = (cls, ...k) => h("td", { class: cls }, ...k);
   return h("tr", { class: "row" + (isMineOn(a) ? " me" : "") + (mustFix(a) ? " is-fault" : "") + (open ? " open" : ""), "data-id": a.account_id, on: { click: rowClick(a) } },
-    td("c-a", acctEl(a, open)), td("c-w", barCell(a.week, now, false, old, fresh), a.five && a.week ? h("div", { class: "f5r" }, h("span", null, t("w5")), barCell(a.five, now, true, old, fresh)) : !a.week && a.five ? barCell(a.five, now, true, old, fresh) : null),
+    td("c-a", acctEl(a, open)), metered(a) ? [h("td", { class: "c-w", colspan: 2 }, spendCell(a, now, old, true)), td("c-u", g === "api" ? spendMore(a, now) : useOrWatch(a, g))] : [td("c-w", barCell(a.week, now, false, old, fresh), a.five && a.week ? h("div", { class: "f5r" }, h("span", null, t("w5")), barCell(a.five, now, true, old, fresh)) : !a.week && a.five ? barCell(a.five, now, true, old, fresh) : null),
     td("c-r", fr ? [cdNode(w.reset, now, true), h("span", { class: "when" }, fmtAt(w.reset))] : h("span", { class: "quiet" }, t(w && isIdle(w) ? "idle" : w ? "reset_done" : "na"))),
-    td("c-u", g === "open" ? useCellEl(a) : useOrWatch(a, g)));
+    td("c-u", g === "open" ? useCellEl(a) : useOrWatch(a, g))]);
 }
 function tableT(key, list, now) {
   const sorted = !key, body = h("tbody");
@@ -81,9 +88,9 @@ function tableT(key, list, now) {
 /* the body of one section below 1200 px */
 function narBody(key, list, now, card) {
   const nar = narrow(), det = a => (nar === "t" && state.expanded.has(a.account_id) ? detailEl(a, now) : null);
-  const one = a => { const g = key || groupOf(a, now); return g === "wait" ? waitLine(a, now) : g === "fault" || g === "paused" ? faultLine(a, now) : mbEl(a, g, now); };
+  const one = a => { const g = key || groupOf(a, now); return g === "wait" ? waitLine(a, now) : g === "fault" || g === "paused" ? faultLine(a, now) : g === "api" ? mbApi(a, now) : mbEl(a, g, now); };
   if (key === "wait" || key === "fault" || key === "paused") return h("div", { class: "wls" }, list.map(a => [one(a), det(a)]));
-  if (nar === "m" || card) return h("div", { class: "mbs" + (nar === "t" ? " two" : "") }, list.map(a => [one(a), det(a)]));
+  if (nar === "m" || card || key === "api") return h("div", { class: "mbs" + (nar === "t" ? " two" : "") }, list.map(a => [one(a), det(a)]));
   return tableT(key, list, now);
 }
 
@@ -145,7 +152,7 @@ function acctSheet(id) {
     const now = Date.now(), old = !!problemOf(a) || isPaused(a) || a.login_state === "syncing", fresh = problemOf(a) === "new";
     setText($("#shT"), acctName(a));
     body.append(h("div", { class: "pv-l" }, acctTag(a), h("span", { class: "pvn" }, provIcon(a.provider), provName(a.provider)), planText(a) ? h("span", { class: "plan" }, planText(a)) : null),
-      h("div", { class: "shbars" }, barCell(a.five, now, true, old, fresh, true), barCell(a.week, now, false, old, fresh, true)),
+      h("div", { class: "shbars" }, metered(a) ? spendCell(a, now, old, true) : [barCell(a.five, now, true, old, fresh, true), barCell(a.week, now, false, old, fresh, true)]),
       extraEl(a, now),
       /* the in-use panel, "열리면 알림" and the login come with the detail itself */
       detailEl(a, now));

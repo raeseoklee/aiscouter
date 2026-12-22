@@ -27,13 +27,9 @@ pub const EXPORTED_MARK: &str = ".exported";
 /// Largest credential file that is copied.
 pub const MAX_CREDENTIAL: u64 = 1024 * 1024;
 
-/// Credential file the vendor CLI writes for `provider`.
+/// File that holds the credential of an account of `provider`.
 pub fn credential_name(provider: &str) -> Option<&'static str> {
-    match provider {
-        "claude" => Some(".credentials.json"),
-        "codex" => Some("auth.json"),
-        _ => None,
-    }
+    crate::provider::find(provider).and_then(|p| p.credential)
 }
 
 fn other(msg: impl Into<String>) -> io::Error {

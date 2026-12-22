@@ -112,6 +112,7 @@ fn build_snapshot(cfg: &Cfg, res: Result<providers::Collected, ProviderError>) -
         windows: Vec::new(),
         instance: cfg.instance.clone(),
         reset_credits: None,
+        spend: None,
         org: None,
     };
     match res {
@@ -121,6 +122,7 @@ fn build_snapshot(cfg: &Cfg, res: Result<providers::Collected, ProviderError>) -
             s.plan = c.plan;
             s.windows = c.windows;
             s.reset_credits = c.reset_credits;
+            s.spend = c.spend;
         }
         Err(e) => {
             let (status, msg) = match e {

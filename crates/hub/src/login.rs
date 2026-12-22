@@ -97,6 +97,7 @@ struct Session {
     starter: Starter,
     account_id: String,
     provider: String,
+    base_url: Option<String>,
     started_at: String,
     created: Instant,
     running_since: Option<Instant>,
@@ -169,6 +170,8 @@ pub struct Job {
     pub session_id: String,
     pub account_id: String,
     pub provider: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base_url: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -281,10 +284,10 @@ impl Logins {
 
     #[cfg(test)]
     pub fn start(&self, account_id: &str, provider: &str, started_at: String, now: Instant) -> Result<String, StartError> {
-        self.start_as(Starter::Admin, account_id, provider, started_at, now)
+        self.start_as(Starter::Admin, account_id, provider, None, started_at, now)
     }
 
-    pub fn start_as(&self, starter: Starter, account_id: &str, provider: &str, started_at: String, now: Instant) -> Result<String, StartError> {
+    pub fn start_as(&self, starter: Starter, account_id: &str, provider: &str, base_url: Option<String>, started_at: String, now: Instant) -> Result<String, StartError> {
         let id = {
             let mut g = self.lock();
             if let Some((sid, _)) = g.sessions.iter().find(|(_, s)| s.state.active() && s.account_id == account_id) {
@@ -310,6 +313,7 @@ impl Logins {
                     starter,
                     account_id: account_id.to_string(),
                     provider: provider.to_string(),
+                    base_url,
                     started_at,
                     created: now,
                     running_since: None,
@@ -440,7 +444,7 @@ impl Logins {
                 g.sessions.iter_mut().filter(|(_, s)| s.state == LState::Queued).min_by_key(|(_, s)| s.created).map(|(id, s)| {
                     s.state = LState::Running;
                     s.running_since = Some(now);
-                    Job { session_id: id.clone(), account_id: s.account_id.clone(), provider: s.provider.clone() }
+                    Job { session_id: id.clone(), account_id: s.account_id.clone(), provider: s.provider.clone(), base_url: s.base_url.clone() }
                 })
             };
             (job, changed)
@@ -599,7 +603,7 @@ mod tests {
         let l = Logins::new(Limits { max_sessions: 4, ..Limits::default() });
         let t = Instant::now();
         l.touch_gateway(t);
-        let go = |who: &str, a: &str| l.start_as(Starter::User(who.into()), a, "claude", "x".into(), t);
+        let go = |who: &str, a: &str| l.start_as(Starter::User(who.into()), a, "claude", None, "x".into(), t);
         let first = go("u1", "a1").unwrap();
         assert_eq!(go("u1", "a2"), Err(StartError::OneAtATime(first.clone(), "a1".into())));
         go("u2", "b").unwrap();
@@ -611,7 +615,7 @@ mod tests {
         assert!(go("u1", "a2").is_err(), "full: an admin has the fourth");
         let one = Logins::new(Limits { max_sessions: 1, ..Limits::default() });
         one.touch_gateway(t);
-        assert!(one.start_as(Starter::User("u".into()), "a", "claude", "x".into(), t).is_ok());
+        assert!(one.start_as(Starter::User("u".into()), "a", "claude", None, "x".into(), t).is_ok());
     }
 
     #[test]

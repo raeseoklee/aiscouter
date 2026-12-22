@@ -11,7 +11,7 @@ const BD_FROM = "sw-board-from";
 /* somebody is using a control on the wall: no page turn, no reload, nothing moves under the finger */
 /* focus left on a tile after a click holds the page only while somebody is still at the screen */
 const boardBusy = now => !!BD.det || !!BD.ask || (now - BD.inAt < BD_HOLD_MS && !!(document.activeElement && $("#bdGrid") && $("#bdGrid").contains(document.activeElement))) || now - BD.tapAt < BD_HOLD_MS;
-const boardProv = v => (v === "claude" || v === "codex" ? v : "all");
+const boardProv = v => (PROV[v] && v !== "mock" ? v : "all");
 const boardTheme = () => (store("sw-board-theme") === "light" ? "light" : "dark");
 
 /* no email addresses on the wall: fall back to the id, and drop the domain of a label that is one */
@@ -22,19 +22,20 @@ const boardSpent = (a, now) => [a.five, a.week].filter(w => w && effUsed(w, now)
 function boardState(a, now) {
   if (problemOf(a) === "new" || isPaused(a)) return "none";
   if (problemOf(a)) return "fix";
+  if (metered(a) && a.login_state !== "syncing" && spendOf(a, now)) return budgetUsed(a, now) >= 100 ? "apifull" : budgetUsed(a, now) >= 90 ? "apinear" : "api";
   const av = availability(a, now);
   if (a.login_state === "syncing" || av === "unknown") return "none";
   if (boardSpent(a, now).length) return "spent";
   if (av === "exhausted") return a.status === "rate_limited" ? "rate" : "spent";
   return headroom(a, now) <= 10 ? "near" : "open";
 }
-/* Usable (most room first), waiting (soonest first), then the accounts to fix and the rest. An account keeps its
+/* Usable (most room first), waiting (soonest first), API keys (nearest to the end of their budget first), then the accounts to fix and the rest. An account keeps its
    place until its value has moved by a visible amount, so small changes do not shuffle the wall. */
 function boardOrder(now) {
-  const next = new Map(), G = { open: 0, near: 0, spent: 1, rate: 1, fix: 2, none: 3 };
+  const next = new Map(), G = { open: 0, near: 0, spent: 1, rate: 1, api: 2, apinear: 2, apifull: 2, fix: 3, none: 4 };
   const L = state.data.accounts.map(a => {
-    const st = boardState(a, now), g = G[st], raw = g === 0 ? -headroom(a, now) : g === 1 ? openAt(a, now) || Number.MAX_VALUE : g === 2 ? FAULT_ORDER[problemOf(a)] : 0;
-    const old = BD.rank.get(a.account_id), v = old && old.g === g && Math.abs(old.v - raw) < [3, 2 * MIN, 1, 1][g] ? old.v : raw;
+    const st = boardState(a, now), g = G[st], raw = g === 0 ? -headroom(a, now) : g === 1 ? openAt(a, now) || Number.MAX_VALUE : g === 2 ? -budgetUsed(a, now) : g === 3 ? FAULT_ORDER[problemOf(a)] : 0;
+    const old = BD.rank.get(a.account_id), v = old && old.g === g && Math.abs(old.v - raw) < [3, 2 * MIN, 3, 1, 1][g] ? old.v : raw;
     next.set(a.account_id, { g, v });
     return { a, st, g, v, name: boardName(a) };
   });
@@ -120,6 +121,14 @@ function tileWait(x, now) {
     h("div", { class: "mw-h" }, h("span", { class: "mw-n" }, provIcon(a.provider), h("span", { class: "l" + (a.mine ? " own-n" : "") }, x.name)), h("span", { class: "mw-t" }, t(x.st === "rate" ? "sh_rate" : "spent"))),
     o ? bdTimed("mw-c", o, "cd", now) : h("span", { class: "mw-c q" }, t("bd_unknown")),
     h("span", { class: "mw-o" }, o ? t("bd_opens_at", fmtWhen(o)) : "", a.use && a.use.length ? useEl(a, true, true) : null, bdMine(a) ? bdAct(a, x.name) : null)]);
+}
+/* an API key: spent of its budget, how far that is, and when it starts again; without a budget the amounts only */
+function tileApi(x, now) {
+  const a = x.a, s = spendOf(a, now), w = a.budget, u = w ? effUsed(w, now) : 0, r = futureReset(w, now);
+  return bdTile(x, "bd-tw bd-tp" + (x.st === "apinear" ? " near" : x.st === "apifull" ? " full" : ""), now, [
+    h("div", { class: "mw-h" }, h("span", { class: "mw-n" }, provIcon(a.provider), h("span", { class: "l" + (a.mine ? " own-n" : "") }, x.name)), h("span", { class: "mw-t" }, w ? (u >= 100 ? t("spent") : pct(u)) : t(s.label))),
+    h("span", { class: "mw-c" }, money(s.main, s.cur), s.of != null ? h("small", null, " / " + money(s.of, s.cur)) : null),
+    h("span", { class: "mw-o" }, w ? bdBar("bd-b5", u, u >= 90) : null, h("span", { class: "tx" }, w ? (r ? fmtWhen(r) + " " + t("bd_reset") : t("sp_never")) : s.rest.length ? spendRest(Object.assign({}, s, { rest: s.rest.slice(0, 2) })) : t("sp_nolim")))]);
 }
 /* to fix (what is wrong, what to do) or not measured yet */
 function tileOther(x) {
@@ -237,8 +246,8 @@ function boardTexts(now) {
 
 /* ---- the layout ---- */
 /* Design lengths (Main-Monitor, 1920 x 1080 with 26 accounts in 7 columns). */
-const BDL = { padY: 28, padX: 32, head: 48, gap: 18, sum: 68, band: 40, h2: 24, h2gap: 10, tg: 12, tw: 255, twMin: .95, th: [238, 118, 118] };
-/* height and minimum width of the wall in design px, for `c` columns and the tile counts of the three sections */
+const BDL = { padY: 28, padX: 32, head: 48, gap: 18, sum: 68, band: 40, h2: 24, h2gap: 10, tg: 12, tw: 255, twMin: .95, th: [238, 118, 118, 118] };
+/* height and minimum width of the wall in design px, for `c` columns and the tile counts of the four sections */
 function bdNeed(c, ns, band) {
   let H = 2 * BDL.padY + BDL.head + BDL.gap + BDL.sum + (band ? BDL.gap + BDL.band : 0);
   ns.forEach((n, i) => { if (!n) return; const r = Math.ceil(n / c); H += BDL.gap + BDL.h2 + BDL.h2gap + r * BDL.th[i] + (r - 1) * BDL.tg; });
@@ -279,7 +288,9 @@ function bdCols(ns, vw, vh, band) {
   while (c < 16 && bdNeed(c + 1, [1, 0, 0], band).W * fl <= vw) c++;
   return Math.max(1, Math.min(want, c, Math.max(...ns)));
 }
-const BD_SECT = ["bd_s_open", "bd_s_wait", "bd_s_more"];
+const BD_SECT = ["bd_s_open", "bd_s_wait", "bd_s_api", "bd_s_more"], BD_LAST = BD_SECT.length - 1;
+/* the section of a tile: g is 0 usable, 1 waiting, 2 API keys, 3 to fix, 4 the rest */
+const bdSec = x => Math.min(x.g, BD_LAST);
 
 function renderBoard() {
   if (!BD.on) return;
@@ -298,7 +309,7 @@ function renderBoard() {
     boardHead(L, now); box.append(h("div", { class: "bd-none" }, state.data && BD.prov !== "all" ? t("bd_noprov", provName(BD.prov)) : state.data || !state.failing ? t(state.data ? "empty_h" : "loading") : ""));
     boardDetailFill(); return;
   }
-  const part = list => [0, 1, 2].map(g => list.filter(x => (x.g > 2 ? 2 : x.g) === g));
+  const part = list => BD_SECT.map((_, i) => list.filter(x => bdSec(x) === i));
   const cols = bdCols(part(L).map(s => s.length), vw, vh, band);
   let show = L, fit = bdFit(part(L).map(s => s.length), vw, vh, band, cols);
   BD.pages = 1;
@@ -308,9 +319,9 @@ function renderBoard() {
     /* Pages by room, not by count: a usable account is twice as tall as a waiting one. For each column count that
        fits the width at the floor, pages filled in order as far as they fit at the floor; the column count with the
        fewest pages wins, then the larger scale. Every page keeps the same columns and size. */
-    const fl = bdFloor(vw, vh), n = L.length, pre = [[0, 0, 0]];
-    L.forEach((x, k) => { const r = pre[k].slice(); r[x.g > 2 ? 2 : x.g]++; pre.push(r); });
-    const need = (i, j, c) => bdNeed(c, [0, 1, 2].map(s => pre[j][s] - pre[i][s]), band).H;
+    const fl = bdFloor(vw, vh), n = L.length, pre = [BD_SECT.map(() => 0)];
+    L.forEach((x, k) => { const r = pre[k].slice(); r[bdSec(x)]++; pre.push(r); });
+    const need = (i, j, c) => bdNeed(c, BD_SECT.map((_, s) => pre[j][s] - pre[i][s]), band).H;
     let pf = null, cuts = null;
     for (let c = cols || 1; c <= (cols || 16); c++) {
       if (bdNeed(c, [1, 0, 0], band).W * fl > vw && !cols) break;
@@ -339,9 +350,9 @@ function renderBoard() {
   const sec = part(show), counts = part(L).map(s => s.length), fixN = L.filter(x => x.st === "fix").length;
   sec.forEach((list, i) => {
     if (!list.length) return;
-    const k = BD_SECT[i], sub = i === 2 && fixN ? t("bd_s_more_s", fixN) : null;
+    const k = BD_SECT[i], sub = i === BD_LAST && fixN ? t("bd_s_more_s", fixN) : null;
     box.append(h("section", { class: "bd-s s" + i, "aria-labelledby": "bdS" + i }, h("h2", { id: "bdS" + i }, t(k, counts[i]), sub ? h("span", null, " " + sub) : null),
-      h("div", { class: "bd-t", role: "list" }, list.map(x => (i === 0 ? tileOpen(x, now) : i === 1 ? tileWait(x, now) : tileOther(x))))));
+      h("div", { class: "bd-t", role: "list" }, list.map(x => (i === 0 ? tileOpen(x, now) : i === 1 ? tileWait(x, now) : i === 2 ? tileApi(x, now) : tileOther(x))))));
   });
   /* estimate -> measured: the head and the summary drop their extras when narrow, then the scale shrinks until nothing is cut */
   const head = $("#bdHead"), sum = $("#bdSum"), inner = $("#bdIn");

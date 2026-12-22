@@ -9,6 +9,8 @@ pub struct Job {
     pub session_id: String,
     pub account_id: String,
     pub provider: String,
+    /// Where the service lives, if an admin sets that (LiteLLM).
+    pub base_url: Option<String>,
 }
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -109,7 +111,7 @@ impl Hub for HttpHub {
             200 => {
                 let v: Value = serde_json::from_slice(&body).map_err(|_| "hub sent an invalid job".to_string())?;
                 let f = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").to_string();
-                let job = Job { session_id: f("session_id"), account_id: f("account_id"), provider: f("provider") };
+                let job = Job { session_id: f("session_id"), account_id: f("account_id"), provider: f("provider"), base_url: Some(f("base_url")).filter(|u| !u.is_empty()) };
                 if !valid_sid(&job.session_id) {
                     return Err("hub sent an invalid session id".into());
                 }

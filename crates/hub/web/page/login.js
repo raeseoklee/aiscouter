@@ -3,7 +3,7 @@
    input draft; the dialog shows one of them at a time and a strip of chips switches between them.
    Hiding the dialog does not stop anything: sessions keep running (and polling) until they finish
    or are cancelled explicitly. */
-const LOGIN_PROVIDERS = ["claude", "codex"];
+const LOGIN_PROVIDERS = PROV_ORDER.filter(p => PROV[p].login);
 const LG_ACTIVE = st => st === "starting" || st === "queued" || st === "running";
 const LG_KEEP_MS = 10000; /* a finished session's chip stays this long */
 const LGS = { map: new Map(), shown: null, ui: null, n: 0, queue: [], hidden: false };
@@ -145,7 +145,7 @@ async function lgStart(S) {
       return;
     } else {
       S.state = "failed";
-      S.message = b.code === "exported" ? t("lg_err_moved") : e.status === 409 ? t("lg_err_cap", b.max_sessions || (state.loginCfg && state.loginCfg.max_sessions) || "?") : e.status === 503 ? t("lg_err_gw") : t("lg_err", e.status || "network");
+      S.message = b.code === "exported" ? t("lg_err_moved") : b.code === "no_litellm_url" ? errText(e) : e.status === 409 ? t("lg_err_cap", b.max_sessions || (state.loginCfg && state.loginCfg.max_sessions) || "?") : e.status === 503 ? t("lg_err_gw") : t("lg_err", e.status || "network");
       lgEnded(S);
     }
   }
@@ -219,7 +219,7 @@ function lgCur() { return LGS.shown ? LGS.map.get(LGS.shown) || null : null; }
 function lgShow(key) {
   const ui = LGS.ui;
   const prev = lgCur();
-  if (prev && ui) prev.draft = ui.input.value;
+  if (prev && ui) prev.draft = isKeyProv(prev.provider) ? "" : ui.input.value; /* a key is not kept */
   LGS.shown = key;
   const S = lgCur();
   if (ui && S) { ui.input.value = S.draft || ""; ui.confirm.hidden = true; ui.jump = true; lgRefresh(); }
@@ -264,9 +264,12 @@ function lgRefresh(S) {
 }
 function lgSync() {
   const ui = LGS.ui, S = lgCur(); if (!ui || !S) return;
-  const codex = S.provider === "codex", act = LG_ACTIVE(S.state), run = S.state === "running" && !!S.sid, urls = findUrls(S.text).slice(-3), url = urls.filter(hostAllowed).pop();
+  const key = isKeyProv(S.provider), codex = S.provider === "codex", act = LG_ACTIVE(S.state), run = S.state === "running" && !!S.sid, urls = findUrls(S.text).slice(-3), url = urls.filter(hostAllowed).pop();
   const bad = [...new Set(urls.filter(u => !hostAllowed(u)).map(urlHost))], code = codex ? findCode(S.text) : null;
-  clear(ui.title).append(provIcon(S.provider), h("span", null, t("lg_dtitle", S.name))); ui.sub.textContent = t("lg_dsub");
+  clear(ui.title).append(provIcon(S.provider), h("span", null, t(key ? "lk_title" : "lg_dtitle", S.name))); ui.sub.textContent = t(key ? "lk_sub" : "lg_dsub");
+  /* an API key: nothing but the field, and what happens to the key */
+  for (const e of ui.cli) e.hidden = key; ui.two.classList.toggle("solo", key); ui.cancel.textContent = t(key ? "ac_cancel" : "lg_cancel"); ui.keyNote.hidden = !key; ui.plain.hidden = !(key && S.provider === "litellm" && state.loginCfg && state.loginCfg.litellm === "http");
+  ui.keyNote.textContent = key ? t(S.provider === "litellm" ? "lk_note_l" : "lk_note_o") : ""; ui.input.type = key ? "password" : "text"; ui.input.setAttribute("aria-label", t(key ? "lk_key" : "lg_input_l")); ui.send.textContent = t(key ? "lk_save" : "lg_send");
   /* rebuilt only when they change, so focus and the "copied" label survive new output */
   const sig = [S.key, url, bad, code].join("|");
   if (ui.sig !== sig) {
@@ -276,10 +279,10 @@ function lgSync() {
     clear(ui.code).hidden = !codex;
     if (codex) { const b = h("button", { type: "button", class: "btn", on: { click: () => copyText(code).then(() => { b.textContent = t("lg_copied"); setTimeout(() => { b.textContent = t("lg_copy"); }, 1500); }).catch(() => { /* the code stays visible */ }) } }, t("lg_copy")); ui.code.append(...(code ? [h("b", null, code), b] : [h("span", { class: "quiet" }, t("lg_wait_code"))])); }
   }
-  ui.s2.textContent = t(codex ? "lg_s2_dev" : "lg_s2");
+  ui.s2.textContent = t(key ? "lk_s" : codex ? "lg_s2_dev" : "lg_s2");
   /* codex needs no pasted code; the input stays reachable under "type directly" in case the CLI asks */
   const home = codex ? ui.raw : ui.slot; if (ui.inr.parentNode !== home) home.append(ui.inr);
-  ui.raw.hidden = !codex; ui.input.placeholder = t(codex ? "lg_raw_ph" : "lg_input_ph");
+  ui.raw.hidden = !codex; ui.input.placeholder = t(key ? "lk_ph" : codex ? "lg_raw_ph" : "lg_input_ph");
   /* input is only possible while the CLI is actually running (the hub refuses input while queued) */
   const off = ui.input.disabled; ui.input.disabled = ui.send.disabled = !run;
   if (run && off && !codex && (!ui.dlg.contains(document.activeElement) || document.activeElement === ui.close)) ui.input.focus();
@@ -287,7 +290,7 @@ function lgSync() {
   lgState(S); lgOutput(S);
 }
 function lgState(S) {
-  const bad = S.state === "failed" || S.state === "expired", msg = S.note || (S.state === "queued" ? t("lg_st_queued_d") : S.state === "succeeded" ? t("lg_done") : bad && S.message ? t("lg_st_" + S.state) + ": " + S.message : "");
+  const bad = S.state === "failed" || S.state === "expired", msg = S.note || (S.state === "queued" ? t("lg_st_queued_d") : S.state === "succeeded" ? t(isKeyProv(S.provider) ? "lk_done" : "lg_done") : bad && S.message ? t("lg_st_" + S.state) + ": " + S.message : "");
   const el = clear(LGS.ui.state); el.className = "lst" + (bad ? " bad" : ""); el.append(LG_ACTIVE(S.state) ? h("span", { class: "pulse", "aria-hidden": "true" }) : icon(bad ? "alert" : S.state === "cancelled" ? "pause" : "check"), msg || t("lg_st_" + S.state));
 }
 function lgOutput(S) {
@@ -304,20 +307,23 @@ function openLogin(key) {
   const ui = { prev: document.activeElement, title: h("h2", { id: "lgT" }), sub: h("p"), strip: h("div", { class: "strip", role: "group", "aria-label": t("lg_strip") }), links: h("div"), slot: h("div"), raw: h("details", { class: "more", hidden: true }, h("summary", null, t("lg_raw"))), jump: true, s2: h("h3"), code: h("div", { class: "dcode" }), state: h("span"), term: h("pre", { class: "term", tabindex: "0", "aria-label": t("lg_out") }),
     input: h("input", { type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": t("lg_input_l"), placeholder: t("lg_input_ph"), disabled: true }), send: btn("", "lg_send"), cancel: btn("", "lg_cancel"), close: btn("", "lg_close"), lock: btn("plain l", "lg_lock"), yes: btn("fix", "lg_yes"), no: btn("", "lg_no") };
   ui.inr = h("div", { class: "inr" }, ui.input, ui.send); ui.ask = h("div", { class: "ask", role: "alertdialog", "aria-label": t("lg_confirm"), hidden: true }, h("span", null, t("lg_confirm")), ui.no, ui.yes); ui.confirm = ui.ask; ui.close.title = t("lg_close_t");
+  ui.keyNote = h("p", { class: "quiet", hidden: true }); ui.plain = h("div", { class: "lwarn", role: "note", hidden: true }, t("lk_http"));
+  const one = step(1, h("h3", null, t("lg_s1")), h("p", null, t("lg_s1_hint")), ui.links), two = step(2, ui.s2, ui.slot, ui.code), outT = h("b", null, t("lg_out"));
+  ui.cli = [one, two.firstChild, outT, ui.term]; ui.two = two;
   ui.dlg = ui.modal = h("div", { class: "dlg", role: "dialog", "aria-modal": "true", "aria-labelledby": "lgT" }, h("div", { class: "dlg-h" }, ui.title, ui.sub), ui.strip,
-    h("div", { class: "dlg-b" }, step(1, h("h3", null, t("lg_s1")), h("p", null, t("lg_s1_hint")), ui.links), step(2, ui.s2, ui.slot, ui.code), h("div", { class: "cli-h" }, h("b", null, t("lg_out")), h("span", { role: "status", "aria-live": "polite" }, ui.state)), ui.term, ui.raw),
+    h("div", { class: "dlg-b" }, one, two, ui.keyNote, ui.plain, h("div", { class: "cli-h" }, outT, h("span", { role: "status", "aria-live": "polite" }, ui.state)), ui.term, ui.raw),
     h("div", { class: "dlg-f" }, ui.ask, ui.lock, ui.cancel, ui.close));
   ui.back = h("div", { class: "back", id: "lgBack" }, ui.dlg);
   const send = async () => {
     const S = lgCur(); if (!S || !S.sid || ui.input.disabled) return;
     const line = ui.input.value; ui.input.value = ""; S.draft = "";
-    try { await apiPost("/api/v1/login/sessions/" + encodeURIComponent(S.sid) + "/input", { line }); S.note = t("lg_sent"); }
+    try { await apiPost("/api/v1/login/sessions/" + encodeURIComponent(S.sid) + "/input", { line }); S.note = t(isKeyProv(S.provider) ? "lk_sent" : "lg_sent"); }
     catch (e) { const b = e.body || {}; S.note = e.status === 403 && b.code === "locked" ? t("lg_err_locked") : t("lg_err", e.status || "network"); }
     if (LGS.ui && LGS.shown === S.key) lgState(S);
   };
-  ui.input.addEventListener("input", () => { const S = lgCur(); if (S) S.draft = ui.input.value; });
+  ui.input.addEventListener("input", () => { const S = lgCur(); if (S && !isKeyProv(S.provider)) S.draft = ui.input.value; });
   ui.send.addEventListener("click", send); ui.input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); send(); } });
-  ui.cancel.addEventListener("click", () => { ui.ask.hidden = false; ui.no.focus(); }); ui.no.addEventListener("click", () => { ui.ask.hidden = true; ui.cancel.focus(); });
+  ui.cancel.addEventListener("click", () => { const S = lgCur(); if (S && isKeyProv(S.provider)) { ui.yes.click(); return; } ui.ask.hidden = false; ui.no.focus(); }); ui.no.addEventListener("click", () => { ui.ask.hidden = true; ui.cancel.focus(); });
   ui.yes.addEventListener("click", async () => {
     ui.ask.hidden = true; const S = lgCur(); if (!S) return;
     ui.close.focus();
@@ -331,7 +337,7 @@ function openLogin(key) {
 }
 /* "Hide" only hides the dialog: sessions keep running. */
 function closeLogin() {
-  const ui = LGS.ui; if (!ui) return; const S = lgCur(); if (S) S.draft = ui.input.value;
+  const ui = LGS.ui; if (!ui) return; const S = lgCur(); if (S) S.draft = isKeyProv(S.provider) ? "" : ui.input.value; ui.input.value = "";
   document.removeEventListener("keydown", ui.onKey, true); ui.back.remove(); LGS.ui = null; LGS.hidden = true; holdScroll(); lgReap(); lgRefresh();
   const f = ui.prev && ui.prev.getAttribute && ui.prev.getAttribute("data-f"); if (ui.prev && ui.prev.isConnected) ui.prev.focus({ preventScroll: true }); else if (f) focusF(f);
 }

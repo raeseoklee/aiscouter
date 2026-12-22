@@ -1,6 +1,7 @@
 //! Shared wire types for aiscouter agents and the hub.
 
 pub mod front;
+pub mod provider;
 #[cfg(unix)]
 pub mod process;
 #[cfg(unix)]
@@ -35,6 +36,39 @@ pub struct ResetCredits {
     pub expires_at: Vec<String>,
 }
 
+/// Money an API key has spent, in units of `currency`. Everything but the
+/// currency is there only if the service reports it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Spend {
+    pub currency: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub day: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub week: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month: Option<f64>,
+    /// Since the key exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total: Option<f64>,
+    /// Spent in the current period of the budget.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remaining: Option<f64>,
+}
+
+impl Spend {
+    /// A three-letter currency and amounts that make sense.
+    pub fn valid(&self) -> bool {
+        let all = [self.day, self.week, self.month, self.total, self.period, self.limit, self.remaining];
+        self.currency.len() == 3
+            && self.currency.bytes().all(|b| b.is_ascii_uppercase())
+            && all.iter().flatten().all(|v| v.is_finite() && v.abs() <= 1e12)
+    }
+}
+
 /// What an agent POSTs to the hub.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Snapshot {
@@ -61,6 +95,9 @@ pub struct Snapshot {
     /// Absent when the provider does not report usage-reset credits.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reset_credits: Option<ResetCredits>,
+    /// Accounts with an API key only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spend: Option<Spend>,
     /// The organization uuid (Claude) or ChatGPT account id (Codex) of the
     /// login, for telling which account somebody's own machine uses. The hub
     /// keeps it and never shows it.

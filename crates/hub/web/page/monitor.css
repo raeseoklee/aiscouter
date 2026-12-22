@@ -141,3 +141,9 @@
 .bd-ctl .bd-here small{font-size:max(14px,calc(var(--u)*14px));color:var(--ink2);white-space:nowrap}
 .bd-ctl .bd-here .btn{box-shadow:none;border-color:transparent}
 .board.idle .bd-ctl{opacity:0;pointer-events:none} .board.idle .bd-ctl>*{pointer-events:none}
+
+/* API keys: the amount, then a thin bar with the reset */
+.bd-tp .mw-c small{font-size:calc(var(--u)*15px);font-weight:400;color:var(--ink2)}
+.bd-tp.near .mw-t{color:var(--warn);font-weight:700} .bd-tp.full .mw-t{color:var(--ink);font-weight:700}
+.bd-tp .mw-o .tx{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.bd-tp .bd-b5{flex:0 0 calc(var(--u)*56px)}

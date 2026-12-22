@@ -24,6 +24,7 @@ aiscouter is a self-hosted dashboard for people and teams who use Claude Code an
 - Counts down to each reset, and tells you when a used-up account opens again.
 - Marks accounts that have no 5-hour limit as not applicable instead of showing 0%.
 - Shows the weekly use of a single model (for example "Fable 40%") as a small line next to the weekly figure, and, for Codex, the usage-reset credits an account still holds (count and expiry). Both are information only: aiscouter never uses a credit.
+- Shows API keys of OpenRouter and LiteLLM beside the subscriptions: money spent, budget, and when the budget starts again. One key is one account.
 - Adds, renames, pauses and deletes accounts on the web page; no files to edit.
 - Lets people sign in by themselves. Admins invite them, put them in groups and decide which team accounts they see; everybody can add accounts of their own, which only they and the admins see. Accounts of one's own are named in blue.
 - Lets a group have team accounts of its own, run by group managers whom an admin chooses: they add and log in the group's accounts, set their notices and manage the group's members, and nothing else. A manager of several groups invites a new person, always as a user, into all of them or the ones they tick.

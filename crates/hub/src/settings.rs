@@ -147,6 +147,10 @@ pub struct Settings {
     /// Tiles in a row of the monitor wall in its "auto" size, at most: fewer
     /// where the screen is too narrow to read them. 0: as many as fit.
     pub board_columns: i64,
+    /// Where this installation's LiteLLM runs; without it nobody can add a
+    /// LiteLLM key. Only an admin sets it, so that nobody else can point the
+    /// collector at an address inside the network.
+    pub litellm_url: Option<String>,
 }
 
 /// Public pictures with a fixed version. Chat fetches `claude-color.png` and
@@ -188,7 +192,18 @@ pub fn load(conn: &Connection) -> rusqlite::Result<Settings> {
         smtp: get(conn, "smtp", None)?,
         icon_base: get(conn, "icon_base", None)?,
         board_columns: get(conn, "board_columns", 10)?,
+        litellm_url: get(conn, "litellm_url", None)?,
     })
+}
+
+/// The address of a LiteLLM proxy: `http(s)://host[:port][/path]`, without a
+/// user, a query or a fragment.
+pub fn clean_service_url(raw: &str) -> Did<String> {
+    let u = raw.trim().trim_end_matches('/');
+    let rest = u.strip_prefix("https://").or_else(|| u.strip_prefix("http://")).ok_or("invalid_service_url")?;
+    let (host, path) = rest.split_once('/').unwrap_or((rest, ""));
+    let path_ok = path.split('/').all(|p| p != ".." && p != ".") && path.chars().all(|c| c.is_ascii_alphanumeric() || "/-_.~".contains(c));
+    if host_ok(host) && host.is_ascii() && path_ok && u.len() <= 300 { Ok(u.to_string()) } else { Err("invalid_service_url".into()) }
 }
 
 /// `http(s)://host[:port]`, without anything after it: the page and the API

@@ -103,7 +103,7 @@ fn setup(name: &str, accounts: &[&str]) -> (PathBuf, Config) {
 }
 
 fn job(sid: &str, acct: &str) -> Job {
-    Job { session_id: sid.into(), account_id: acct.into(), provider: "claude".into() }
+    Job { session_id: sid.into(), account_id: acct.into(), provider: "claude".into(), base_url: None }
 }
 
 fn wait_for(what: &str, secs: u64, mut f: impl FnMut() -> bool) {

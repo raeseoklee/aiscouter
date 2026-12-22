@@ -7,7 +7,6 @@ use crate::{change, Did};
 use aiscouter_core::{valid_account_id, Desired, DesiredAccount, PAUSED_EXPORTED, PAUSED_OPEN_INGEST};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
-pub const PROVIDERS: [&str; 3] = ["claude", "codex", "mock"];
 pub const MAX_LABEL: usize = 64;
 /// Accounts one bulk request may create.
 pub const MAX_BULK: usize = 200;

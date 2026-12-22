@@ -20,7 +20,7 @@ function loginBtn(a) {
   if (lgActiveFor(a.account_id) || a.login_state === "running") return h("button", { type: "button", class: "btn", "data-f": "l:" + a.account_id, title: t("lg_running"), on: { click: e => { e.stopPropagation(); beginLogin(a); } } }, h("span", { class: "pulse", "aria-hidden": "true" }), t("lg_open_running"));
   if (a.login_state === "syncing") return h("span", { class: "lst", role: "status", title: t("lg_syncing") }, h("span", { class: "pulse", "aria-hidden": "true" }), t("sh_sync"));
   if (!loginReady(a)) return null;
-  return h("button", { type: "button", class: "btn" + (problemOf(a) === "auth" ? " fix" : ""), "data-f": "l:" + a.account_id, on: { click: e => { e.stopPropagation(); beginLogin(a); } } }, t(problemOf(a) === "new" || /^not logged in/i.test(a.error || "") ? "lg_login" : "lg_relogin"));
+  return h("button", { type: "button", class: "btn" + (problemOf(a) === "auth" ? " fix" : ""), "data-f": "l:" + a.account_id, on: { click: e => { e.stopPropagation(); beginLogin(a); } } }, t(metered(a) ? (problemOf(a) === "new" ? "lk_enter" : "lk_again") : problemOf(a) === "new" || /^not logged in/i.test(a.error || "") ? "lg_login" : "lg_relogin"));
 }
 /* Login controls of the expanded account; without a working web login, how to do it from a terminal. */
 function loginBlock(a) {
@@ -29,6 +29,7 @@ function loginBlock(a) {
   if (b) return h("div", { class: "act" }, b);
   if (!c || !LOGIN_PROVIDERS.includes(a.provider)) return null;
   const hint = !c.enabled ? (/AISCOUTER_WEB_LOGIN/.test(c.reason || "") ? t("lg_hint_off") : t("lg_hint_pw")) : t("lg_hint_gw");
+  if (metered(a)) return h("div", { class: "act hint" }, h("p", null, t(c.enabled ? "lk_hint_gw" : "lk_hint_off")));
   return h("div", { class: "act hint" }, h("p", null, hint, h("code", null, "docker compose exec worker aiscouter-gateway login " + a.account_id)));
 }
 /* ---- secondary facts, never used for grouping, ranking or "usable now" ---- */
@@ -103,6 +104,17 @@ function barCell(w, now, five, old, fresh, card) {
   if (card) return h("div", { class: "bc" + (five ? " f5" : ""), title: old ? t("old_t") : null }, h("div", { class: "bh" }, h("span", { class: "lab" }, t(five ? "w5" : "wk")), p), g, line);
   return h("div", { class: "bc" + (five ? " f5" : ""), title: old ? t("old_t") : null }, h("div", { class: "bl" }, g, p), line);
 }
+/* an API key: "$12.50 / $50.00" with a bar, or only the amount when it has no budget */
+function spendCell(a, now, old, reset) {
+  const s = spendOf(a, now); if (!s) return h("div", { class: "bc nwin" }, h("span", { class: "na" }, problemOf(a) === "new" ? "" : t("na")));
+  const w = a.budget, u = w ? effUsed(w, now) : 0, cls = old ? "old" : u >= 100 ? "full" : u >= 90 ? "near" : "";
+  return h("div", { class: "bc spd", title: old ? t("old_t") : null },
+    h("div", { class: "bh" }, h("span", { class: "amt num" }, money(s.main, s.cur), s.of != null ? h("small", null, " / " + money(s.of, s.cur)) : null), w ? h("span", { class: "pct " + cls }, u >= 100 && !old ? t("spent") : pct(u)) : null),
+    w ? h("div", { class: "gauge " + cls, "aria-hidden": "true" }, h("i", { style: { width: clamp(u, 0, 100) + "%" } })) : null,
+    h("span", { class: "when" }, s.of == null ? t(s.label) + " · " + t("sp_nolim") : reset && w ? resetLine(w, now) : t("sp_bud")));
+}
+const resetLine = (w, now) => (futureReset(w, now) ? [cdNode(w.reset, now, true), " · " + fmtAt(w.reset)] : t(w.reset ? "reset_done" : "sp_never"));
+const spendMore = (a, now) => { const s = spendOf(a, now); return s && s.rest.length ? h("span", { class: "num sp-r" }, spendRest(s)) : h("span", { class: "quiet" }, "–"); };
 /* extra facts: the busiest per-model weekly window, usage-reset credits */
 function extraEl(a, now) { const m = modelEl(a, now, "mdl"), c = creditsOf(a, now); return m || c ? h("div", { class: "xt" }, m, c ? creditEl(c, now) : null) : null; }
 /* what is wrong, said in a word or two, with the login button for those who can fix it */
@@ -133,9 +145,14 @@ function waitCells(a, now) {
 /* a long wait counts down in days and minutes, the last day to the second */
 const waitCd = (at, now) => cdNode(at, now, at - now >= DAY_MS);
 const isMineOn = a => !!a.use && a.use.some(x => x.me);
-function rowEl(a, g, now) {
+function rowEl(a, g, now, key) {
   const open = state.expanded.has(a.account_id), old = !!problemOf(a) || isPaused(a) || a.login_state === "syncing", fresh = problemOf(a) === "new";
   const td = (cls, ...k) => h("td", { class: cls || null }, ...k);
+  if (metered(a)) {
+    const cells = key === "api" ? [td("c-w", spendCell(a, now, old)), td("c-o", a.budget ? h("span", { class: "when" }, resetLine(a.budget, now)) : h("span", { class: "quiet" }, "–"))] : [h("td", { class: "c-w", colspan: 2 }, spendCell(a, now, old, true))];
+    return h("tr", { class: "row" + (mustFix(a) ? " is-fault" : "") + (open ? " open" : ""), "data-id": a.account_id, on: { click: e => { if (!String(getSelection()) && !e.target.closest("button:not(.nm-b),a")) toggle(a.account_id, e.detail > 0); } } },
+      td("c-a", acctEl(a, open)), cells, h("td", { class: "c-u", colspan: 2 }, g === "api" ? spendMore(a, now) : useOrWatch(a, g)));
+  }
   const cells = g === "wait" ? (() => { const [b, o] = waitCells(a, now); return [td("c-w", b), td("c-o", o)]; })() : [td("c-5", barCell(a.five, now, true, old, fresh)), td("c-w", barCell(a.week, now, false, old, fresh))];
   return h("tr", { class: "row" + (isMineOn(a) ? " me" : "") + (mustFix(a) ? " is-fault" : "") + (open ? " open" : ""), "data-id": a.account_id, on: { click: e => { if (!String(getSelection()) && !e.target.closest("button:not(.nm-b),a")) toggle(a.account_id, e.detail > 0); } } },
     td("c-a", acctEl(a, open)), cells, td("c-x", extraEl(a, now)), td("c-u", useOrWatch(a, g)));
@@ -144,13 +161,14 @@ function cardEl(a, g, now) {
   const open = state.expanded.has(a.account_id), old = !!problemOf(a) || isPaused(a) || a.login_state === "syncing", fresh = problemOf(a) === "new";
   const at = { class: "card" + (g === "wait" ? " wait" : "") + (isMineOn(a) ? " me" : "") + (mustFix(a) ? " is-fault" : "") + (open ? " open" : ""), "data-id": a.account_id, on: { click: e => { if (!String(getSelection()) && !e.target.closest("button:not(.nm-b),a")) toggle(a.account_id, e.detail > 0); } } };
   if (g === "wait") { const o = openAt(a, now); return h("article", at, h("div", { class: "ct" }, acctEl(a, open, true), a.watched && canWatch(a) ? h("span", { class: "tag own wt", title: t("wt_on_t") }, icon("bell"), t("wt_set")) : h("span", { class: "tag" }, t(boardSpentKinds(a, now).five && !boardSpentKinds(a, now).week ? "sp_five_s" : "sp_week_s"))), h("div", { class: "cw" }, o ? waitCd(o, now) : h("span", { class: "quiet" }, "–"), h("span", { class: "when" }, o ? t("opens_at", fmtAt(o)) : t("opens_unknown"))), useEl(a) ? h("div", { class: "cf" }, useEl(a)) : null); }
+  if (metered(a)) return h("article", at, h("div", { class: "ct" }, acctEl(a, open, true)), h("div", { class: "cb" }, spendCell(a, now, old, true)), h("div", { class: "cf" }, g === "api" ? spendMore(a, now) : useOrWatch(a, g)));
   const x = extraEl(a, now), u = g === "open" ? useCellEl(a) : useOrWatch(a, g);
   return h("article", at, h("div", { class: "ct" }, acctEl(a, open, true), x), h("div", { class: "cb" }, barCell(a.five, now, true, old, fresh, true), barCell(a.week, now, false, old, fresh, true)), u ? h("div", { class: "cf" }, u) : null);
 }
 /* columns per group (design: available 20/19/19/10/32 %, waiting the same widths) */
-const COLS = { open: ["c_acct", "c_5h", "c_wk", "c_extra", "c_use"], wait: ["c_acct", "c_wk", "c_open_in", "c_extra", "c_watch"], fault: ["c_acct", "c_5h", "c_wk", "c_extra", "c_status"], paused: ["c_acct", "c_5h", "c_wk", "c_extra", "c_status"], all: ["c_acct", "c_5h", "c_wk", "c_extra", "c_use"] };
+const COLS = { open: ["c_acct", "c_5h", "c_wk", "c_extra", "c_use"], wait: ["c_acct", "c_wk", "c_open_in", "c_extra", "c_watch"], api: ["c_acct", "c_sp", "c_rs", "c_per", null], fault: ["c_acct", "c_5h", "c_wk", "c_extra", "c_status"], paused: ["c_acct", "c_5h", "c_wk", "c_extra", "c_status"], all: ["c_acct", "c_5h", "c_wk", "c_extra", "c_use"] };
 const SORT_OF = { c_acct: "acct", c_5h: "u5", c_wk: "uw", c_use: "st", c_status: "st" };
-const PAGE_N = { open: Infinity, wait: 6, fault: Infinity, paused: Infinity, all: Infinity };
+const PAGE_N = { open: Infinity, wait: 6, api: Infinity, fault: Infinity, paused: Infinity, all: Infinity };
 function secHead(key, n, legend) {
   return h("div", { class: "sh" }, h("h2", null, key ? t("g_" + key) : t("all")), h("span", { class: "n" + (key === "open" ? " acc" : key === "fault" && n ? " bad" : "") }, n), key ? h("span", { class: "how" }, t("g_" + key + "_h")) : null,
     legend ? h("span", { class: "legend" }, h("span", null, h("i"), t("lg_me")), h("span", null, h("i", { class: "o" }), t("lg_other"))) : null);
@@ -163,9 +181,9 @@ function moreBtns(key, n) {
     h("button", { type: "button", class: "btn strong", "data-f": "all:" + key, on: { click: () => { state.more[key] = n; renderRows("less:" + key); } } }, t("n_all_show")));
 }
 function tableEl(key, list, now) {
-  const cols = COLS[key || "all"], sorted = !key, thEl = (k, i) => { const sk = sorted && SORT_OF[k]; return h("th", { scope: "col", class: "h-" + i }, sk ? sortBtn(sk, t(k)) : t(k)); };
+  const cols = COLS[key || "all"], sorted = !key, thEl = (k, i) => { const sk = sorted && SORT_OF[k]; return !k ? null : h("th", { scope: "col", class: "h-" + i, colspan: cols[i + 1] === null ? 2 : null }, sk ? sortBtn(sk, t(k)) : t(k)); };
   const body = h("tbody");
-  for (const a of list) { body.append(rowEl(a, key || groupOf(a, now), now)); if (state.expanded.has(a.account_id)) body.append(h("tr", { class: "det-r" }, h("td", { colspan: 5 }, detailEl(a, now)))); }
+  for (const a of list) { body.append(rowEl(a, key || groupOf(a, now), now, key)); if (state.expanded.has(a.account_id)) body.append(h("tr", { class: "det-r" }, h("td", { colspan: 5 }, detailEl(a, now)))); }
   return h("div", { class: "tw" }, h("table", { class: "t acc g-" + (key || "all") }, h("thead", null, h("tr", null, cols.map(thEl))), body));
 }
 function sectionEl(key, list, now, card) {
@@ -267,13 +285,16 @@ function detailEl(a, now) {
   add(t("d_mail"), a.email); add(t("d_plan"), a.plan ? planText(a) : null);
   if (futureReset(w, now)) add(t("d_resetw"), when(w.reset));
   if (futureReset(a.five, now)) add(t("d_reset5"), when(a.five.reset));
+  const sp = spendOf(a, now); if (sp) { add(t(sp.label), money(sp.main, sp.cur) + (sp.of != null ? " / " + money(sp.of, sp.cur) : "")); for (const [k, v] of sp.rest) add(t(k), money(v, sp.cur)); }
+  if (futureReset(a.budget, now)) add(t("d_resetb"), when(a.budget.reset));
+  if (a.provider === "litellm") add(t("d_src"), t("d_src_l"));
   if (pc != null && w.used < 100) { const d = w.used - pc; add(t("d_pace"), t(d >= 0 ? "pace_ahead" : "pace_behind", fmtNum(Math.abs(d)))); }
   const cr = creditsOf(a, now); if (cr) add(t("cr_name"), creditDetail(cr, now));
   for (const x of a.extras) add(modelName(x) + " " + t("wk"), pct(effUsed(x, now)) + " " + t("used"));
   add(t("d_collected"), a.collMs ? fmtAgo(now - a.collMs) + ", " + fmtWhen(a.collMs) : null);
   add(t("d_id"), a.account_id); add(t("d_agent"), a.agent_version);
   const chart = x => {
-    const name = x.kind === "five_hour" ? t("w5") : x.kind === "weekly" ? t("wk") : modelName(x), slot = h("div", { class: "quiet" }, t("loading")), box = h("div", null, h("h4", null, name, h("span", null, t("d_hist"))), slot);
+    const name = x.kind === "five_hour" ? t("w5") : x.kind === "weekly" ? t("wk") : x.kind === "budget" ? t("sp_pct") : modelName(x), slot = h("div", { class: "quiet" }, t("loading")), box = h("div", null, h("h4", null, name, h("span", null, t("d_hist"))), slot);
     loadHistory(a.account_id, x.kind).then(pts => slot.replaceWith(h("div", null, lineChart(pts, name), h("div", { class: "proj" }, isIdle(x) ? t("proj_idle") : projection(pts, x, Date.now()))))).catch(() => { if (slot.isConnected) slot.textContent = t("d_fail"); });
     return box;
   };

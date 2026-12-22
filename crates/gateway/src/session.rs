@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use aiscouter_core::volume::{self, EXPORTED_MARK, MAX_CREDENTIAL};
-use aiscouter_core::{login_lock, valid_account_id};
+use aiscouter_core::{login_lock, provider, valid_account_id};
 pub use aiscouter_core::volume::credential_name;
 
 pub const LOCK_OWNER: &str = "gateway";
@@ -230,7 +230,7 @@ fn account_dir(volumes: &Path, id: &str, create: bool) -> Result<PathBuf, String
     volume::account_dir(volumes, id, create).map_err(|e| format!("cannot use the account's directory: {e}"))
 }
 
-/// Check the job and locate the account volume.
+/// Check the job, find its login command and locate the account volume.
 pub(crate) fn prepare<'a>(cfg: &'a Config, job: &Job) -> Result<(PathBuf, &'a [String], &'static str), String> {
     if !valid_account_id(&job.account_id) {
         return Err("invalid account id".into());
@@ -238,9 +238,21 @@ pub(crate) fn prepare<'a>(cfg: &'a Config, job: &Job) -> Result<(PathBuf, &'a [S
     let cmd = match job.provider.as_str() {
         "claude" => &cfg.cmd_claude,
         "codex" => &cfg.cmd_codex,
+        p if is_key(p) => return Err("this account has an API key instead of a login: enter it on the page".into()),
         p => return Err(format!("provider '{p}' has no login command")),
     };
-    let cred = credential_name(&job.provider).unwrap_or("credentials");
+    Ok((locate(cfg, job)?, cmd.as_slice(), credential_name(&job.provider).unwrap_or("credentials")))
+}
+
+fn is_key(p: &str) -> bool {
+    provider::find(p).is_some_and(|p| p.login == provider::Login::Key)
+}
+
+/// The account's directory, if a login may write to it now.
+fn locate(cfg: &Config, job: &Job) -> Result<PathBuf, String> {
+    if !valid_account_id(&job.account_id) {
+        return Err("invalid account id".into());
+    }
     if cfg.volumes_dir.join(EXPORTED_MARK).exists() {
         return Err("the logins of this installation were exported to another machine; resume collection here first".into());
     }
@@ -253,7 +265,7 @@ pub(crate) fn prepare<'a>(cfg: &'a Config, job: &Job) -> Result<(PathBuf, &'a [S
     {
         return Err("another login (from a terminal) is in progress for this account".into());
     }
-    Ok((dir, cmd.as_slice(), cred))
+    Ok(dir)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -295,10 +307,52 @@ impl Sender<'_> {
 /// Run one session to the end and report it to the hub (`finish`). `stop` is
 /// set when the gateway itself is shutting down.
 pub fn run(hub: &dyn Hub, cfg: &Config, job: &Job, stop: &AtomicBool) -> Outcome {
+    if is_key(&job.provider) {
+        let out = take_key(hub, cfg, job, stop).unwrap_or_else(fail);
+        return report(hub, &job.session_id, out);
+    }
     match prepare(cfg, job) {
         Ok((dir, argv, cred)) => run_cli(hub, cfg, job, &dir, argv, cred, stop),
         Err(m) => report(hub, &job.session_id, fail(m)),
     }
+}
+
+/// An account with an API key: no command runs, the first line typed is the
+/// key. It goes into the account's directory and nowhere else: not into the
+/// output, a message or a log. Whether it works shows with the next poll.
+fn take_key(hub: &dyn Hub, cfg: &Config, job: &Job, stop: &AtomicBool) -> Result<Outcome, String> {
+    let def = provider::find(&job.provider).ok_or("unknown provider")?;
+    let name = def.credential.ok_or("unknown provider")?;
+    if def.needs_url && job.base_url.is_none() {
+        return Err(format!("the address of {} is not set", def.name));
+    }
+    let dir = locate(cfg, job)?;
+    let _lock = LockGuard::create(&dir, login_lock::now_unix()).map_err(|e| format!("cannot write to the account volume ({})", e.kind()))?;
+    let started = Instant::now();
+    let line = loop {
+        if stop.load(Ordering::Relaxed) {
+            return Err("the login gateway is shutting down".into());
+        }
+        if started.elapsed() >= cfg.timeout {
+            return Err("no key was entered in time".into());
+        }
+        match hub.poll_input(&job.session_id, cfg.input_wait_secs) {
+            Ok(i) if i.cancel => return Err("cancelled".into()),
+            Ok(i) => {
+                if let Some(l) = i.lines.into_iter().next() {
+                    break l;
+                }
+            }
+            Err(_) => std::thread::sleep(Duration::from_secs(1)),
+        }
+    };
+    let key = provider::clean_key(&line).ok_or("this does not look like an API key")?;
+    let mut v = serde_json::json!({ "key": key });
+    if let Some(u) = job.base_url.as_ref().filter(|_| def.needs_url) {
+        v["base_url"] = serde_json::json!(u);
+    }
+    volume::install_file(&dir, name, v.to_string().as_bytes(), None).map_err(|e| format!("cannot save the key ({})", e.kind()))?;
+    Ok(Outcome { ok: true, exit_code: None, message: "the key was saved".into() })
 }
 
 /// POST `finish` (a few retries) and hand the outcome back.
@@ -641,7 +695,7 @@ mod tests {
     fn prepare_checks() {
         let d = tmpdir("prep");
         let cfg = Config::new(d.clone(), vec!["true".into()], vec!["true".into()]);
-        let job = |id: &str, p: &str| Job { session_id: "s".into(), account_id: id.into(), provider: p.into() };
+        let job = |id: &str, p: &str| Job { session_id: "s".into(), account_id: id.into(), provider: p.into(), base_url: None };
         assert!(prepare(&cfg, &job("../etc", "claude")).unwrap_err().contains("invalid account id"));
         assert!(prepare(&cfg, &job("..", "claude")).unwrap_err().contains("invalid account id"));
         assert!(prepare(&cfg, &job(".", "claude")).unwrap_err().contains("invalid account id"));

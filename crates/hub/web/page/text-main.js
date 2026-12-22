@@ -30,11 +30,13 @@ Object.assign(T.en, {
 /* monitor mode (redesign, Main-Monitor) */
 Object.assign(T.ko, {
   bd_now: "지금 사용 가능", bd_cnt: "{0}개", bd_use_me: "나 {0} · 다른 사람 {1}명", bd_use_ot: "다른 사람 {0}명",
+  bd_s_api: "API 사용액 {0}",
   bd_s_open: "지금 사용 가능 {0}", bd_s_wait: "초기화 대기 {0}", bd_s_more: "그 밖의 계정 {0}", bd_s_more_s: "· 확인 필요 {0}",
   bd_reset: "초기화", bd_empty: "비어 있음", bd_opens_at: "{0} 열림", bd_na: "해당 없음", bd_idle: "미사용", bd_own: "{0}의 계정", bd_det: "사용 표시"
 });
 Object.assign(T.en, {
   bd_now: "Usable now", bd_cnt: "{0}", bd_use_me: "Me {0} · {1} others", bd_use_ot: "{0} others",
+  bd_s_api: "API spending {0}",
   bd_s_open: "Usable now {0}", bd_s_wait: "Waiting for reset {0}", bd_s_more: "Other accounts {0}", bd_s_more_s: "· {0} to fix",
   bd_reset: "Resets", bd_empty: "Free", bd_opens_at: "opens {0}", bd_na: "n/a", bd_idle: "unused", bd_own: "{0}'s account", bd_det: "mark in use"
 });

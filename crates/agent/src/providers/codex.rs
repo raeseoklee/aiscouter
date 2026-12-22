@@ -211,7 +211,7 @@ impl Codex {
             return Err(ProviderError::Other("no usage windows in response".into()));
         }
         let reset_credits = self.reset_credits(&v, &access, account_id.as_deref(), now_unix());
-        Ok(Collected { email, org: account_id, plan, windows, reset_credits })
+        Ok(Collected { email, org: account_id, plan, windows, reset_credits, spend: None })
     }
 }
 

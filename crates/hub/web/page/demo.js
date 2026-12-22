@@ -38,6 +38,8 @@ const DEMO = (() => {
     ["유나 연구용", "yuna", "pro", 45, 4.9, 20, 0, null, "auth", "claude", null, "p-yuna"],
     ["정민 개인", "jungmin", "max_5x", 27, 5.2, 14, 9, 3.4, null, "claude", null, "p-jungmin"],
   ];
+  /* API keys: service, name, amounts, days until the budget starts again */
+  const API = [["openrouter", "chatbot", { day: 1.84, week: 9.2, month: 46.31, total: 212.4, period: 46.31, limit: 50 }, 9.4], ["openrouter", "eval", { day: .42, week: 3.1, month: 12.75, total: 96.02 }], ["litellm", "backend", { period: 61.7, limit: 200 }, 3.2], ["litellm", "batch", { period: 30.4, limit: 30 }, .6]];
   function build() {
     const now = Date.now(), r = rng(20261201);
     let rows = BASE.map(x => x.slice());
@@ -52,6 +54,7 @@ const DEMO = (() => {
       for (let i = 1; i <= 21; i++) rows.push(["codex-" + pad2(i), "codex" + pad2(i), "pro", r() < .4 ? 100 : Math.round(r() * 99), .2 + r() * 6.7, null, null, null, i === 7 ? "auth" : null, "codex"]);
     }
     if (Number(params.get("n"))) rows = rows.slice(0, Number(params.get("n")));
+    const keys = scenario === "empty" || Number(params.get("n")) ? [] : API;
     ACC = rows.map((x, n) => {
       const [label, box, plan, uw, dw, fable, u5, h5, fault, prov, credits, owner] = x, wk = iso(now + dw * DAY);
       const a = { owner: owner || null, id: (prov || "claude") + "-" + pad2(n + 1), provider: prov || "claude", label, email: box + "@example.com", plan, status: "ok", error: null, stale: false, lastOkAgo: 0, credits: credits || null, collAgo: ((n * 37) % 170) * 1000,
@@ -62,7 +65,9 @@ const DEMO = (() => {
       if (fault === "rate") { a.status = "rate_limited"; a.error = "usage endpoint throttled (429)"; }
       if (fault === "stale") { a.stale = true; a.collAgo = a.lastOkAgo = (52 + n * 9) * MIN; }
       return a;
-    });
+    }).concat(keys.map(([provider, label, spend, days, fault]) => { const s = Object.assign({ currency: "USD" }, spend); if (s.limit != null) s.remaining = s.limit - s.period;
+      return { owner: null, id: provider + "-" + label, provider, label, email: null, plan: null, status: fault ? "auth_error" : "ok", error: fault ? "the API key was rejected (401): enter the key again" : null, stale: false, lastOkAgo: fault ? 3 * HR : 0, credits: null, collAgo: 40000, enabled: true, spend: s,
+        windows: s.limit != null ? [{ kind: "budget", label: "", used_percent: Math.round(s.period / s.limit * 1000) / 10, resets_at: days ? iso(now + days * DAY) : null }] : [] }; }));
     return ACC;
   }
   let seeded = false;
@@ -73,17 +78,17 @@ const DEMO = (() => {
     return { exported_at: movedAt ? iso(movedAt) : undefined, generated_at: iso(now), stale_after_secs: 900, /* ?demo=1&stale=1 simulates a newer deployment */
       page_build: params.get("stale") === "1" ? "demo-newer-build" : PAGE_BUILD, board_columns: params.has("cols") ? Number(params.get("cols")) : 10,
       accounts: list.filter(a => !a.deleting && DEMO_P.sees(a)).map(a => Object.assign(DEMO_P.fields(a), watchOk() ? { watched: WATCH.has(a.id) } : {}, { login_state: loginState(a, now), account_id: a.id, provider: a.provider, label: a.label, email: DEMO_P.hides(a) ? null : a.email, plan: a.plan, status: a.status, error: DEMO_P.hides(a) ? null : a.error,
-        collected_at: iso(now - a.collAgo), last_ok_at: a.never ? null : iso(now - (a.lastOkAgo || a.collAgo)), stale: a.stale && a.enabled, enabled: a.enabled, agent_version: "0.1.0", windows: a.windows,
+        collected_at: iso(now - a.collAgo), last_ok_at: a.never ? null : iso(now - (a.lastOkAgo || a.collAgo)), stale: a.stale && a.enabled, spend: a.spend, enabled: a.enabled, agent_version: "0.1.0", windows: a.windows,
         reset_credits: a.credits ? { available: a.credits.length, expires_at: a.credits.map(d => iso(now + d * DAY + 3 * HR)) } : undefined })) };
   }
   function history(id, kind) {
     const a = (ACC || build()).find(x => x.id === id), w = a && a.windows.find(x => x.kind === kind);
     if (!w) return { points: [] };
-    const now = Date.now(), r = rng(id.split("").reduce((s, c) => s * 31 + c.charCodeAt(0), 7)), pts = [], start = now - 7 * DAY, step = kind === "weekly" ? HR : 10 * MIN;
+    const now = Date.now(), r = rng(id.split("").reduce((s, c) => s * 31 + c.charCodeAt(0), 7)), pts = [], start = now - 7 * DAY, step = kind !== "five_hour" ? HR : 10 * MIN;
     const put = (tt, u) => pts.push({ t: Math.floor(tt / 1000), used_percent: Math.round(clamp(u, 0, 100) * 10) / 10, resets_at: null });
     const work = tt => { const d = new Date(tt), hh = d.getHours(), we = d.getDay() % 6 === 0 ? .25 : 1; return we * (hh < 8 ? .04 : hh < 19 ? 1 : .4); };
-    if (kind === "weekly") {
-      const rs = ts(w.resets_at), s0 = rs - 7 * DAY, acc = []; let s = 0, before = 0;
+    if (kind !== "five_hour") {
+      const rs = w.resets_at ? Math.min(ts(w.resets_at), now + 3 * DAY) : now + DAY, s0 = rs - 7 * DAY, acc = []; let s = 0, before = 0;
       for (let tt = s0 - 7 * DAY; tt < s0; tt += step) { before += work(tt); acc.push([tt, before]); }
       for (const [tt, v] of acc) if (tt >= start) put(tt, 100 * Math.min(1, v / before * 1.12));
       const cur = []; for (let tt = s0; tt <= now; tt += step) { s += work(tt) * (.5 + r()); cur.push([tt, s]); }
@@ -109,7 +114,7 @@ const DEMO = (() => {
     const dayF = [1.0, 1.15, 1.1, 1.2, 0.95, 0.35, 0.25];
     const hourCurve = h => (h < 7 ? 0.06 : h < 9 ? 0.5 : h < 12 ? 1 : h < 14 ? 0.7 : h < 19 ? 1.1 : h < 22 ? 0.55 : 0.2);
     const fleet = { weekly_consumed: Array(7).fill(0), five_hour_consumed: Array(7).fill(0), five_hour_limit_hits: Array(7).fill(0), hourly_five_hour_consumed: Array.from({ length: 7 }, () => Array(24).fill(0)) };
-    const accounts = list.concat(gone).filter(a => a.windows.length && DEMO_P.sees(a)).map(a => {
+    const accounts = list.concat(gone).filter(a => a.windows.some(w => w.kind === "weekly") && DEMO_P.sees(a)).map(a => {
       const intensity = (0.6 + r() * 3.2) * (a.status === "auth_error" ? 0.3 : 1);
       const hourly = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => {
         const slotMs = dts[d].getTime() + h * HR;
@@ -182,6 +187,7 @@ const DEMO = (() => {
   function loginInput(sid, line) {
     const x = LOGIN.s[sid]; if (!x) throw loginErr(404, "no such login session");
     if (x.state !== "running") throw loginErr(409, "the login session is not running");
+    if (isKeyProv(x.provider)) { if (/^wrong/i.test(line) || line.trim().length < 8) finish(x, false, "this does not look like an API key"); else finish(x, true, "the key was saved"); return null; }
     push(x, (line.length >= 6 ? "••••••" : line) + "\n");
     if (x.provider === "claude" && line.trim()) {
       if (/^wrong/i.test(line)) { push(x, "OAuth error: Invalid code\n"); finish(x, false, "the login command exited with code 1"); }
@@ -197,6 +203,7 @@ const DEMO = (() => {
   function loginState(a, now) {
     if (Object.values(LOGIN.s).some(x => active(x) && x.account_id === a.id)) return "running";
     if (a.pendingOk && now < a.syncUntil) return "syncing";
+    if (a.pendingOk && isKeyProv(a.provider)) { if (a.never) { a.never = false; a.spend = { currency: "USD", period: 4.2, limit: 25, remaining: 20.8 }; a.windows = [{ kind: "budget", label: "", used_percent: 16.8, resets_at: iso(now + 9 * DAY) }]; } a.pendingOk = false; a.status = "ok"; a.error = null; a.lastOkAgo = a.collAgo = 0; }
     if (a.pendingOk) {
       if (a.never) { a.never = false; a.plan = a.provider === "codex" ? "pro" : "Team"; a.email = a.id + "@example.com"; a.windows = [{ kind: "weekly", label: "7d", used_percent: 12, resets_at: iso(now + 4.2 * DAY) }]; if (a.provider === "claude") a.windows.unshift({ kind: "five_hour", label: "5h", used_percent: 6, resets_at: iso(now + 3.1 * HR) }); }
       a.pendingOk = false; a.status = "ok"; a.error = null; a.lastOkAgo = 0; a.collAgo = 0; }
@@ -257,7 +264,7 @@ const DEMO = (() => {
     const wm = p.match(/\/api\/v1\/watches(?:\/([^/]+))?$/); if (wm) return watch(method, wm[1] && decodeURIComponent(wm[1]));
     const answer = DEMO_P.handle(p, method, body, q); if (answer !== undefined) return answer;
     /* simulated login password: any value except "wrong" is accepted */
-    if (p.endsWith("/login/config")) { const left = tokOk(token, false); return { enabled: true, manage_enabled: true, gateway_online: true, can_login: left != null, can_manage: left != null, max_sessions: MAX_SESSIONS, unlock_secs: UNLOCK_SECS, unlock_secs_left: left }; }
+    if (p.endsWith("/login/config")) { const left = tokOk(token, false); return { enabled: true, manage_enabled: true, gateway_online: true, litellm: "https", can_login: left != null, can_manage: left != null, max_sessions: MAX_SESSIONS, unlock_secs: UNLOCK_SECS, unlock_secs_left: left }; }
     if (p.endsWith("/login/unlock")) {
       if (!body || !body.password || body.password === "wrong") throw loginErr(403, "the login password is not correct", { code: "bad_password" });
       const tk = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join("");

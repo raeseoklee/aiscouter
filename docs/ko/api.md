@@ -55,6 +55,7 @@
 - 값은 유한해야 하고 0~1000 범위여야 합니다. 스냅샷 하나에 윈도는 최대 16개이며, 긴 문자열은 잘립니다.
 - 윈도가 하나도 없는 정상(ok) 스냅샷은 저장된 윈도를 그대로 둡니다.
 - `reset_credits`는 선택 필드이며 `{"available": n, "expires_at": ["2026-12-26T06:04:31Z", ...]}` 형식입니다. `available`은 0~1000입니다. `expires_at`은 아직 쓸 수 있는 쿠폰의 만료 시각이며, 빠른 순으로 RFC 3339 시각을 최대 20개까지 담고 만료가 없는 쿠폰은 뺍니다. 필드가 없으면 그 업체가 쿠폰 정보를 보고하지 않는다는 뜻입니다. 이 필드가 없는 정상 스냅샷은 저장된 값을 지우고, 실패 스냅샷은 마지막으로 성공한 값을 그대로 둡니다. `GET /accounts`는 저장된 값을 돌려주되 이미 지난 만료 시각은 뺍니다. 보고하는 쪽은 Codex 수집기뿐입니다. Claude는 이런 종류의 클라이언트에는 이 정보를 주지 않으므로 Claude 계정에는 이 필드가 없습니다. 필드를 더하는 방식이라 예전 수집기와 새 허브, 새 수집기와 예전 허브가 서로 그대로 동작합니다. 쿠폰 자체는 보내거나 저장하거나 표시하지 않고 개수와 만료 시각만 다루며, 이 API로 쿠폰을 쓸 수는 없습니다.
+- `spend`는 API 키 계정에 쓰는 선택 필드이며 `{"currency": "USD", "day", "week", "month", "total", "period", "limit", "remaining"}` 형식입니다. 통화 코드 세 글자인 `currency`만 필수이고, 금액의 단위는 그 통화입니다. `period`는 `limit`에서 차감되는 금액입니다. 한도가 있는 키는 사용률과 `resets_at`을 담은 `budget` 윈도도 함께 보냅니다. `spend`가 있는 정상 스냅샷은 윈도가 없어도 저장된 윈도를 대체합니다. 이때는 키에 한도가 없다는 뜻입니다.
 - 실패는 상태로 도착하며, 허브는 마지막으로 성공한 윈도를 계속 보여 줍니다.
 
 ## 사용량을 세는 방식
@@ -67,7 +68,7 @@
 
 - `GET /manage/accounts`: `{accounts: [{account_id, provider, label, enabled, created_at, deleting, worker: {state, restarts, error} | null}], collector, exported_at, max_accounts, other_senders, two_supervisors, open_ingest}`. `deleting`은 수집기가 아직 마치지 않은 삭제입니다. `worker.state`는 `running`, `backoff`, `stopping`, `error` 중 하나입니다. `collector`는 `online`, `offline`(2분 동안 연락 없음), `unknown`(허브가 막 시작함) 중 하나입니다. `other_senders`는 지금의 감독 프로세스가 아닌 곳에서 최근 70분 안에 스냅샷을 보낸 계정이고, `two_supervisors`는 worker 두 개가 번갈아 보고한다는 뜻입니다.
   `?scope=own`은 요청한 사람의 계정만 주고 `max_accounts`는 한 사람의 한도입니다. `?scope=shared`는 팀 계정만 줍니다. `?scope=group&group=<id>`는 그 그룹의 팀 계정을 주고 `max_accounts`는 그룹의 한도입니다(그룹 관리자와 관리자만, 아니면 403). 계정마다 `group_id`가 있습니다. 한 사람의 계정에는 `sharing`(`{all, groups: [{id, name}]}`)이 있고, `share_options`는 요청한 사람이 고를 수 있는 범위입니다.
-- `POST /manage/accounts` `{provider, label}`: 201과 새 계정. id는 자동으로 만듭니다. provider는 `claude`, `codex`, `mock`입니다.
+- `POST /manage/accounts` `{provider, label}`: 201과 새 계정. id는 자동으로 만듭니다. provider는 `claude`, `codex`, `openrouter`, `litellm`, `mock`입니다. 설정에 LiteLLM 주소가 없으면 `litellm` 계정은 409 `no_litellm_url`입니다.
 - `POST /manage/accounts/bulk` `{accounts: [{provider, label}, ...]}`: 1~200개를 모두 추가하거나 하나도 추가하지 않습니다. 201 `{created: [...]}`이며, 잘못된 항목이 있으면 오류에 그 `index`가 담깁니다.
 - `PATCH /manage/accounts/{id}` `{label}`, `{enabled}` 중 하나 이상: 200과 계정.
 - `POST /manage/accounts/{id}/delete` `{keep_history}`: 204.
@@ -116,7 +117,7 @@ GET이 아닌 모든 요청에는 `X-Aiscouter-Request: 1`(또는 `2`)과 `Conte
 | `GET /shared`, `PATCH /shared/use` `{kind, id, enabled, times}` | 관리자 | 팀 계정과 볼 수 있는 사람. `removed`는 기록을 남기고 삭제한 계정과 아직 그 기록을 볼 수 있는 사람. 계정별 '사용 중' 설정 |
 | `GET /monitors`, `POST /monitors` `{name, scope, groups}`, `POST /monitors/{id}/renew`, `/delete` | 관리자 | `scope`는 `all` 또는 `groups` |
 | `GET /audit?kind=&before=&limit=` | 관리자 | `kind`: `signin`, `perm`, `acct`, `system` |
-| `GET /settings`, `PATCH /settings`, `POST /settings/smtp/test` | 관리자 | `share_with_all`: 자기 계정을 전체에 공개하는 것을 허용. false면 지금 그렇게 공개된 것도 끝남. `use_times` `{auto_off_min, extend_min, max_min}`: 사용 중 표시의 시간(분). 각각 10~1440이고 `max_min`이 null이면 제한 없음(기본 180, 180, 720). 범위를 벗어나면 422 `time_out_of_range`, 앞의 두 값이 `max_min`보다 길면 422 `time_over_max`이며 `field`가 함께 옴. `own_account_limit`(0~500, 기본 10). `audit_days`(7~3650, 기본 365. 벗어나면 422 `invalid_days`). `group_account_limit`(0~1000, 기본 50). 한도가 범위를 벗어나면 422 `invalid_limit`. `auto_inuse_minutes`(5~240, 기본 30): 마지막 보고 뒤 자동 사용 중 표시가 유지되는 시간. `auto_inuse_max_hours`(1~24, 기본 12): 직접 무언가를 하지 않을 때 자동 표시 한 번이 이어지는 최대 시간 |
+| `GET /settings`, `PATCH /settings`, `POST /settings/smtp/test` | 관리자 | `litellm_url`: LiteLLM 주소(`http(s)://host[:port][/path]`) 또는 null. 잘못된 주소는 422 `invalid_service_url`. `share_with_all`: 자기 계정을 전체에 공개하는 것을 허용. false면 지금 그렇게 공개된 것도 끝남. `use_times` `{auto_off_min, extend_min, max_min}`: 사용 중 표시의 시간(분). 각각 10~1440이고 `max_min`이 null이면 제한 없음(기본 180, 180, 720). 범위를 벗어나면 422 `time_out_of_range`, 앞의 두 값이 `max_min`보다 길면 422 `time_over_max`이며 `field`가 함께 옴. `own_account_limit`(0~500, 기본 10). `audit_days`(7~3650, 기본 365. 벗어나면 422 `invalid_days`). `group_account_limit`(0~1000, 기본 50). 한도가 범위를 벗어나면 422 `invalid_limit`. `auto_inuse_minutes`(5~240, 기본 30): 마지막 보고 뒤 자동 사용 중 표시가 유지되는 시간. `auto_inuse_max_hours`(1~24, 기본 12): 직접 무언가를 하지 않을 때 자동 표시 한 번이 이어지는 최대 시간 |
 | `GET /settings/ranges`, `PUT /settings/ranges` `{ranges: [{range, note}]}` | 관리자 | 접근 가능 대역. 아래 참고 |
 | `GET`, `PUT /notices/shared`, `PUT /notices/shared/accounts/{id}`, `/notices/shared/channels...` | 관리자 | 설치 전체 팀 계정의 알림. 설치 전체의 채널마다 그 채널을 쓸 수 있는 그룹인 `groups`가 있음(`PATCH /notices/shared/channels/{id}` `{groups}`) |
 | `GET`, `PUT /notices/own`, `PUT /notices/own/accounts/{id}`, `/notices/own/channels...` | 로그인한 사람 | 직접 등록한 계정의 알림 |
@@ -159,8 +160,8 @@ GET이 아닌 모든 요청에는 `X-Aiscouter-Request: 1`(또는 `2`)과 `Conte
 
 - `POST /login/unlock` `{password}`(로그인할 수 있는 관리자가 없는 동안에만 있고, 그 밖에는 `/login/lock`과 함께 404): 200 `{token, expires_in_secs}`. 비밀번호가 틀리면 403 `bad_password`이고, 실패 횟수 제한에 포함됩니다.
 - `POST /login/lock`: 제시한 토큰을 무효로 만듭니다. 204.
-- `GET /login/config`: `{enabled, can_login, manage_enabled, can_manage, reason?, gateway_online, max_sessions, unlock_secs, unlock_secs_left}`. `gateway_online`은 게이트웨이가 60초 안에 폴링했다는 뜻입니다. `can_login`은 이 요청이 로그인 비밀번호나 유효한 토큰을 담고 있다는 뜻입니다. 유효한 토큰이 없으면 `unlock_secs_left`는 null입니다. 설정을 읽는 것은 토큰의 유효 시간을 늘리지 않으며, 세션 목록과 계정 목록 읽기를 제외한 다른 로그인·관리 요청은 늘립니다.
-- `POST /login/start` `{account_id}`: 201 `{session_id}`. 없는 계정은 404, 로그인을 내보낸 상태면 409 `exported`, 이미 진행 중이면 409 `account_busy`(그 계정의 활성 세션 `{account_id, session_id}`가 함께 옴), 사용자가 이미 다른 계정을 로그인하는 중이면 409 `own_login_active`(그 세션의 `{account_id, session_id}`가 함께 옴), 동시 한도를 넘으면 409 `too_many_sessions`(`{max_sessions}`가 함께 옴. 한 자리는 관리자 몫), `mock` 계정은 422, 게이트웨이가 꺼져 있으면 503입니다.
+- `GET /login/config`: `{enabled, can_login, manage_enabled, can_manage, reason?, gateway_online, max_sessions, unlock_secs, unlock_secs_left}`. `gateway_online`은 게이트웨이가 60초 안에 폴링했다는 뜻입니다. `can_login`은 이 요청이 로그인 비밀번호나 유효한 토큰을 담고 있다는 뜻입니다. 유효한 토큰이 없으면 `unlock_secs_left`는 null입니다. 설정을 읽는 것은 토큰의 유효 시간을 늘리지 않으며, 세션 목록과 계정 목록 읽기를 제외한 다른 로그인·관리 요청은 늘립니다. LiteLLM 주소가 설정되어 있으면 `litellm`이 `"https"` 또는 `"http"`이고, 없으면 이 필드도 없습니다.
+- `POST /login/start` `{account_id}`: 201 `{session_id}`. 없는 계정은 404, LiteLLM 주소가 없으면 409 `no_litellm_url`, 로그인을 내보낸 상태면 409 `exported`, 이미 진행 중이면 409 `account_busy`(그 계정의 활성 세션 `{account_id, session_id}`가 함께 옴), 사용자가 이미 다른 계정을 로그인하는 중이면 409 `own_login_active`(그 세션의 `{account_id, session_id}`가 함께 옴), 동시 한도를 넘으면 409 `too_many_sessions`(`{max_sessions}`가 함께 옴. 한 자리는 관리자 몫), `mock` 계정은 422, 게이트웨이가 꺼져 있으면 503입니다.
 - `GET /login/sessions`: 진행 중이거나 막 끝난 세션의 `{sessions: [{session_id, account_id, provider, state, started_at}]}`. 출력은 담기지 않습니다.
 - `GET /login/sessions/{sid}?after=<seq>&state=<last seen>`: `{state, account_id, provider, started_at, chunks: [{seq, text}], message?}`. `state`는 `queued`, `running`, `succeeded`, `failed`, `cancelled`, `expired` 중 하나입니다. 새 내용이 없으면 최대 20초까지 기다린 뒤 답합니다.
 - `POST /login/sessions/{sid}/input` `{line}`: 4096자 이하이고 제어 문자는 안 됩니다(끝의 줄바꿈은 지웁니다). 204이며, 세션이 `running`이 아니면 409입니다.

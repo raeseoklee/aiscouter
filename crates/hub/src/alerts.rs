@@ -172,6 +172,8 @@ impl Rules {
     fn of(&self, kind: &str) -> Option<Rule> {
         let r = match kind {
             "weekly" => self.weekly,
+            // The budget of an API key follows the same rule as a weekly limit.
+            aiscouter_core::provider::BUDGET => self.weekly,
             "five_hour" => self.five_hour,
             k if k.starts_with("weekly_") => self.model_weekly,
             _ => return None,
@@ -670,6 +672,7 @@ impl Line {
         if let Some(kind) = &self.window {
             let w = match (kind.as_str(), &self.model) {
                 ("five_hour", _) => if ko { "5시간" } else { "5 hours" }.to_string(),
+                (aiscouter_core::provider::BUDGET, _) => if ko { "예산" } else { "budget" }.to_string(),
                 (_, Some(m)) => if ko { format!("{} 주간", strip_emails(m)) } else { format!("{} weekly", strip_emails(m)) },
                 _ => if ko { "주간" } else { "weekly" }.to_string(),
             };
@@ -717,7 +720,7 @@ pub fn vendor(provider: Option<&str>) -> Option<&'static str> {
     match provider {
         Some("claude") => Some("Claude"),
         Some("codex") => Some("Codex"),
-        _ => None,
+        _ => None, // the icon folder has no picture that is known to exist
     }
 }
 

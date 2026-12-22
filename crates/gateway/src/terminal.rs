@@ -19,7 +19,7 @@ pub fn login(cfg: &Config, id: &str, provider: Option<&str>) -> Result<(), Strin
     if aiscouter_core::volume::account_dir(&cfg.volumes_dir, id, false).is_err() {
         return Err(format!("there is no account {id} (add it on the page first)"));
     }
-    let job = Job { session_id: String::new(), account_id: id.into(), provider: provider.into() };
+    let job = Job { session_id: String::new(), account_id: id.into(), provider: provider.into(), base_url: None };
     let (dir, argv, cred) = session::prepare(cfg, &job)?;
     if login_lock::active(&dir, login_lock::now_unix()) {
         return Err("another login is in progress for this account".into());

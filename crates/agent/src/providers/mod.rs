@@ -1,6 +1,7 @@
 //! Provider abstraction. Adapters implement [`Provider`] in their own module
 //! and are wired into [`make`]; more can be added behind the trait.
 
+mod apikey;
 mod claude;
 mod codex;
 mod mock;
@@ -10,7 +11,7 @@ pub use util::file_fingerprint;
 use util::testsrv;
 
 use std::path::Path;
-use aiscouter_core::{ResetCredits, Window};
+use aiscouter_core::{ResetCredits, Spend, Window};
 
 /// Result of one successful poll.
 #[derive(Debug, Default)]
@@ -23,6 +24,7 @@ pub struct Collected {
     pub windows: Vec<Window>,
     /// `None` = the provider does not report usage-reset credits.
     pub reset_credits: Option<ResetCredits>,
+    pub spend: Option<Spend>,
 }
 
 /// Failure of one poll; maps onto the snapshot `status`.
@@ -59,6 +61,8 @@ pub fn make(provider: &str, data_dir: &Path) -> Result<Box<dyn Provider>, String
         "mock" => Ok(Box::new(mock::Mock::new())),
         "claude" => Ok(Box::new(claude::Claude::new(data_dir))),
         "codex" => Ok(Box::new(codex::Codex::new(data_dir))),
+        "openrouter" => Ok(Box::new(apikey::ApiKey::openrouter(data_dir))),
+        "litellm" => Ok(Box::new(apikey::ApiKey::litellm(data_dir))),
         other => Err(format!("unknown provider '{other}'")),
     }
 }

@@ -3,9 +3,12 @@ const state = {
   data: null, fetchedAt: 0, failing: false, expanded: new Set(), q: "", prov: "all", scope: "all", hs: [], addOpen: false, more: {}, view: ["cards", "tiles"].includes(store("sw-view")) ? "cards" : "list", /* "tiles" is the older name */
   stats: { offset: 0, data: null, err: false, metric: "five", rank: "total", all: false }, hist: new Map(), loginCfg: null, build: null,
 };
-const PROV_ORDER = ["claude", "codex", "mock"];
-const PROV_LABEL = { claude: "Claude", codex: "Codex", mock: "Mock" };
-const provName = p => PROV_LABEL[p] || String(p || "?");
+/* The services, in the order they are listed. key: the account is an API key that is typed on the page and paid by
+   use, with money spent and perhaps a budget instead of 5-hour and weekly limits. The hub's table: core/provider.rs. */
+const PROV = { claude: { name: "Claude", login: true }, codex: { name: "Codex", login: true }, openrouter: { name: "OpenRouter", login: true, key: true }, litellm: { name: "LiteLLM", login: true, key: true }, mock: { name: "Mock" } };
+const PROV_ORDER = Object.keys(PROV);
+const provName = p => (PROV[p] ? PROV[p].name : String(p || "?"));
+const isKeyProv = p => !!(PROV[p] && PROV[p].key), metered = a => isKeyProv(a.provider);
 function acctName(a) { return a.label || a.email || a.account_id; }
 /* normalise an API account once per fetch */
 function norm(a) {
@@ -14,9 +17,9 @@ function norm(a) {
     used: Number.isFinite(Number(w.used_percent)) && w.used_percent != null ? Number(w.used_percent) : null,
     reset: ts(w.resets_at),
   })).filter(w => w.used != null);
-  const five = ws.find(w => w.kind === "five_hour") || null, week = ws.find(w => w.kind === "weekly") || null;
+  const five = ws.find(w => w.kind === "five_hour") || null, week = ws.find(w => w.kind === "weekly") || null, budget = ws.find(w => w.kind === "budget") || null;
   return Object.assign({}, a, {
-    w: ws, five, week, extras: ws.filter(w => w !== five && w !== week), models: ws.filter(w => w.kind.indexOf("weekly_model:") === 0),
+    w: ws, five, week, budget, extras: ws.filter(w => w !== five && w !== week && w !== budget), models: ws.filter(w => w.kind.indexOf("weekly_model:") === 0),
     collMs: ts(a.collected_at), okMs: ts(a.last_ok_at), use: useNorm(a.use), useT: a.use ? a.use.times : null, via: a.via || [],
   });
 }
@@ -101,10 +104,11 @@ const manyProviders = () => new Set(state.data.accounts.map(a => a.provider)).si
 const planText = a => (a.plan ? PLAN[a.plan] || a.plan : "");
 const fullName = a => [acctName(a), provName(a.provider), planText(a)].filter(Boolean).join(", ");
 const sevOf = p => (p >= 100 ? "full" : p >= 90 ? "near" : "");
-/* Three groups answer the three questions. */
+/* Three groups answer the three questions; API keys are a group of their own ("how much is spent?"). */
 function groupOf(a, now) {
   if (problemOf(a) || a.login_state === "syncing") return "fault";
   if (isPaused(a)) return "paused";
+  if (metered(a)) return "api";
   return availability(a, now) === "usable" ? "open" : availability(a, now) === "exhausted" ? "wait" : "fault";
 }
 /* A spent account opens at the latest reset among its windows at 100% or more. */
@@ -112,6 +116,23 @@ function openAt(a, now) {
   const r = [a.five, a.week].filter(w => w && effUsed(w, now) >= 100).map(w => w.reset);
   return !r.length || r.some(x => x == null) ? null : Math.max(...r);
 }
+/* how far a key's budget is used; -1 without one: that is not 0% */
+const budgetUsed = (a, now) => (a.budget ? effUsed(a.budget, now) : -1);
+/* "$12.50"; less than a cent, but not nothing: "<$0.01" */
+function money(v, cur) {
+  const f = x => { try { return new Intl.NumberFormat(locale(), { style: "currency", currency: cur || "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(x); } catch (e) { return x.toFixed(2) + " " + cur; } };
+  return v > 0 && v < .01 ? "<" + f(.01) : f(v);
+}
+/* What a key has spent: `main` is the figure to show large (of the budget's period, else of the longest known time),
+   `of` the budget, `rest` the other periods as [text key, amount]. A period that has ended counts from 0 again. */
+function spendOf(a, now) {
+  const s = a.spend, n = x => (Number.isFinite(x) ? x : null); if (!s) return null;
+  const P = [["sp_day", n(s.day)], ["sp_wk", n(s.week)], ["sp_mo", n(s.month)], ["sp_all", n(s.total)]].filter(x => x[1] != null), lim = n(s.limit);
+  const per = n(s.period) == null ? null : isReset(a.budget, now) ? 0 : n(s.period), long = P.find(x => x[0] === "sp_mo") || P[P.length - 1];
+  const main = per != null ? per : long ? long[1] : null; if (main == null) return null;
+  return { main, label: per != null ? (lim != null ? "sp_bud" : "sp_per") : long[0], of: lim, cur: s.currency, rest: P.filter(x => per != null || x !== long) };
+}
+const spendRest = s => s.rest.map(([k, v]) => t(k) + " " + money(v, s.cur)).join(" · ");
 const byName = (x, y) => acctName(x).localeCompare(acctName(y), locale(), { numeric: true });
 const FAULT_ORDER = { auth: 0, error: 1, stale: 2, new: 3 };
 /* -> [{ key: "open" | "wait" | "fault" | "paused" | null, list }]; one unnamed group while sorted by header */
@@ -119,12 +140,13 @@ function grouped(now) {
   const q = state.q.trim().toLowerCase();
   const L = state.data.accounts.filter(a => inScope(a) && (state.prov === "all" || a.provider === state.prov) && (!q || [a.owner && a.owner.name, a.use && a.use.map(x => x.name).join(" "), a.label, a.email, a.account_id, a.plan, provName(a.provider), provName(a.provider) + " " + planText(a)].some(s => s && String(s).toLowerCase().includes(q))));
   if (state.hs.length) return [{ key: null, list: L.sort(makeComparator(state.hs, now, locale())) }];
-  const g = { open: [], wait: [], fault: [], paused: [] };
+  const g = { open: [], wait: [], api: [], fault: [], paused: [] };
   for (const a of L) g[groupOf(a, now)].push(a);
   g.open.sort((x, y) => headroom(y, now) - headroom(x, now) || byName(x, y));
   g.wait.sort((x, y) => (openAt(x, now) || Infinity) - (openAt(y, now) || Infinity) || byName(x, y));
+  g.api.sort((x, y) => budgetUsed(y, now) - budgetUsed(x, now) || byName(x, y));
   g.fault.sort((x, y) => (FAULT_ORDER[problemOf(x)] || 0) - (FAULT_ORDER[problemOf(y)] || 0) || byName(x, y));
   g.paused.sort(byName);
-  return ["open", "wait", "fault", "paused"].map(key => ({ key, list: g[key] })).filter(x => x.list.length);
+  return ["open", "wait", "api", "fault", "paused"].map(key => ({ key, list: g[key] })).filter(x => x.list.length);
 }
 

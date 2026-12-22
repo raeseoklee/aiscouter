@@ -482,7 +482,7 @@ async fn ingest(State(st): State<AppState>, body: Bytes) -> Result<StatusCode, A
     if !valid_account_id(&snap.account_id) {
         return Err(unprocessable("invalid account_id"));
     }
-    if !registry::PROVIDERS.contains(&snap.provider.as_str()) {
+    if !aiscouter_core::provider::known(&snap.provider) {
         return Err(unprocessable("invalid provider"));
     }
     if !STATUSES.contains(&snap.status.as_str()) {
@@ -502,6 +502,9 @@ async fn ingest(State(st): State<AppState>, body: Bytes) -> Result<StatusCode, A
             Some(s) => Some(parse_ts(s).ok_or_else(|| unprocessable("invalid resets_at"))?),
             None => None,
         });
+    }
+    if snap.spend.as_ref().is_some_and(|s| !s.valid()) {
+        return Err(unprocessable("invalid spend"));
     }
     if let Some(c) = &mut snap.reset_credits {
         if c.available > MAX_RESET_CREDITS || c.expires_at.len() > MAX_RESET_EXPIRIES {
@@ -624,7 +627,7 @@ async fn accounts(State(st): State<AppState>, Extension(c): Extension<Caller>) -
             let shared = m.owner.is_none();
             let mine = !shared && m.owner == viewer.as_ref().map(|p| p.id.clone());
             let with = sharing.get(id).filter(|_| !shared).cloned().unwrap_or_default();
-            let markable = shared || !with.is_private();
+            let markable = (shared || !with.is_private()) && !aiscouter_core::provider::metered(&m.provider);
             let r = rules.get(id).unwrap_or(&default);
             let clears = me && ((mine) || (shared && m.group_id.as_deref().is_some_and(|g| c.sight.manages_group(g))));
             let in_use = if markable { people_api::use_json(&c, r, &uses.remove(id).unwrap_or_default(), clears) } else { serde_json::Value::Null };
@@ -782,7 +785,8 @@ async fn stats_week(
         let id = &a.account_id;
         let removed = a.deleted_at.is_some();
         // The sums, too, are over nothing but what the requester may see.
-        if (removed && !a.keep_history) || !caller.sight.sees(a) {
+        // An API key has no 5-hour or weekly window to count.
+        if (removed && !a.keep_history) || !caller.sight.sees(a) || aiscouter_core::provider::metered(&a.provider) {
             continue;
         }
         let mut weekly = stats::Consumption::default();
@@ -908,6 +912,11 @@ async fn login_config(State(st): State<AppState>, Extension(c): Extension<Caller
     if let Some(r) = off {
         v["reason"] = r.into();
     }
+    // Whether LiteLLM keys can be added, and whether they travel encrypted; not
+    // the address itself.
+    if let Ok(Some(u)) = with_db(&st, |c| Ok(settings::load(c)?.litellm_url)).await {
+        v["litellm"] = if u.starts_with("https:") { "https" } else { "http" }.into();
+    }
     Json(v)
 }
 
@@ -992,7 +1001,7 @@ async fn login_start(State(st): State<AppState>, Extension(c): Extension<Caller>
     }
     let id = b.account_id.clone();
     let sight = c.sight.clone();
-    let (account, exported) = with_db(&st, move |c| Ok((sight.account(c, &id)?, registry::exported_at(c)?))).await?;
+    let (account, exported, litellm) = with_db(&st, move |c| Ok((sight.account(c, &id)?, registry::exported_at(c)?, settings::load(c)?.litellm_url))).await?;
     let account = account.ok_or_else(|| ApiError(StatusCode::NOT_FOUND, "unknown account".into()))?;
     if !c.sight.logs_in(&account) {
         return Ok(gate::refuse("forbidden"));
@@ -1001,8 +1010,11 @@ async fn login_start(State(st): State<AppState>, Extension(c): Extension<Caller>
     if exported.is_some() {
         return Ok(manage::exported_error());
     }
-    if provider != "claude" && provider != "codex" {
-        return Err(unprocessable(format!("{provider} accounts have no login")));
+    let def = aiscouter_core::provider::find(&provider).filter(|p| p.login != aiscouter_core::provider::Login::Nothing);
+    let Some(def) = def else { return Err(unprocessable(format!("{provider} accounts have no login"))) };
+    let base_url = litellm.filter(|_| def.needs_url);
+    if def.needs_url && base_url.is_none() {
+        return Ok(gate::refuse("no_litellm_url"));
     }
     let now = Instant::now();
     st.login.sweep(now);
@@ -1010,7 +1022,7 @@ async fn login_start(State(st): State<AppState>, Extension(c): Extension<Caller>
         Some(p) if !p.admin => login::Starter::User(p.id.clone()),
         _ => login::Starter::Admin,
     };
-    match st.login.start_as(starter, &b.account_id, &provider, fmt_ts(now_ts()), now) {
+    match st.login.start_as(starter, &b.account_id, &provider, base_url, fmt_ts(now_ts()), now) {
         Ok(sid) => {
             // Deleted or given to somebody else while the session was being
             // created: that found no session, so it is cancelled here.
@@ -1780,7 +1792,7 @@ pub(crate) mod tests {
                 agent_version: None,
                 instance: None,
                 windows: vec![],
-                reset_credits: None, org: None,
+                reset_credits: None, spend: None, org: None,
             };
             db::ingest(&mut conn, &snap, now_ts(), &[], 100, true).unwrap();
         }
@@ -2195,7 +2207,7 @@ pub(crate) mod tests {
                 agent_version: None,
                 instance: None,
                 windows: vec![],
-                reset_credits: None, org: None,
+                reset_credits: None, spend: None, org: None,
             };
             db::ingest(&mut g, &snap, now_ts(), &[], 100, true).unwrap();
         }

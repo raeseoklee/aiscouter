@@ -404,7 +404,7 @@ fn brief(a: &Value) -> Value {
     let users: Vec<Value> = a["use"]["users"].as_array().map(|u| u.iter().map(|x| json!({ "name": x["name"], "me": x["me"], "auto": x["auto"], "ends_at": x["ends_at"] })).collect()).unwrap_or_default();
     json!({
         "id": a["account_id"], "name": a["label"].as_str().unwrap_or(a["account_id"].as_str().unwrap_or("")), "provider": a["provider"], "status": a["status"],
-        "five_hour": win("five_hour"), "weekly": win("seven_day"), "in_use_by": users, "can_mark": a["can_use"],
+        "five_hour": win("five_hour"), "weekly": win("weekly"), "in_use_by": users, "can_mark": a["can_use"],
     })
 }
 
@@ -415,7 +415,7 @@ fn percent(v: &Value) -> Option<f64> {
 /// Accounts the person may see, as the page gets them.
 async fn seen(st: &AppState, c: &Caller) -> Result<Vec<Value>, String> {
     let r = crate::accounts(State(st.clone()), Extension(c.clone())).await.map_err(|_| "the accounts could not be read".to_string())?;
-    Ok(r.0["accounts"].as_array().cloned().unwrap_or_default().iter().map(brief).collect())
+    Ok(r.0["accounts"].as_array().cloned().unwrap_or_default().iter().filter(|a| !aiscouter_core::provider::metered(a["provider"].as_str().unwrap_or(""))).map(brief).collect())
 }
 
 /// The one account `name` stands for: its id, or a name that fits exactly one.

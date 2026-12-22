@@ -151,7 +151,8 @@ pub fn markable(conn: &Connection, kind: &str, id: &str) -> Did<String> {
         return Err("unknown_item".into());
     }
     let m = registry::live(conn, id)?.ok_or("unknown_item")?;
-    if m.owner.is_some() && of(conn, id)?.is_private() {
+    // An API key serves programs, all at the same time: nobody is "on" it.
+    if (m.owner.is_some() && of(conn, id)?.is_private()) || aiscouter_core::provider::metered(&m.provider) {
         return Err("unknown_item".into());
     }
     Ok(m.label.unwrap_or(m.account_id))

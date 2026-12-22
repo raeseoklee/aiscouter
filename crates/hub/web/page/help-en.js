@@ -39,6 +39,20 @@ const HELP_EN = {
           ]
         },
         {
+          id: "api-keys",
+          title: "API spending",
+          blocks: [
+            ["p", "API keys of OpenRouter and LiteLLM have a section of their own, \"API spending\". One key is one account."],
+            ["term", [
+              ["Spent / budget","What was spent in the current budget period, and the budget. The bar shows how much of it is used."],
+              ["No budget","The key has no budget: only amounts, no percentage."],
+              ["Never resets","The budget of this key is not filled up again."]
+            ]],
+            ["note", "LiteLLM calculates its amounts itself; the bill can differ."],
+            ["p", "API keys have no in-use mark."]
+          ]
+        },
+        {
           id: "limits",
           title: "5-hour and weekly limits",
           blocks: [
@@ -241,7 +255,7 @@ const HELP_EN = {
             ["ol", [
               "Press \"My accounts\" in the top bar.",
               "Press \"Add my account\".",
-              "Under \"Service\", choose Claude or Codex.",
+              "Under \"Service\", choose Claude, Codex, OpenRouter or LiteLLM. LiteLLM appears after an admin has set its address.",
               "Under \"Names\", type one account name per line. A name can have up to 64 characters.",
               "Check the preview and press \"Add N\".",
               "Press \"Log in now\", or \"Later\" to do it afterwards."
@@ -267,7 +281,8 @@ const HELP_EN = {
               "Users log in one account at a time.",
               "\"Hide\" keeps the login running. To stop it, press \"Cancel login\".",
               "If a link does not go to an official login address, the open button is hidden and a warning appears. Tell an admin."
-            ]]
+            ]],
+            ["p", "OpenRouter and LiteLLM need no login: press \"Enter key\" and paste the API key. It cannot be shown again. For LiteLLM use a virtual key, not the master key."]
           ]
         },
         {
@@ -994,6 +1009,17 @@ const HELP_EN = {
             ["p", "The address used for links in notices and invites (for example https://scouter.example.com). Left empty, invite links use the address the admin has open, and notices carry no link."],
             ["p", "View password"],
             ["p", "Shown only on installations that had a view password from an earlier version. While it is on, anyone who knows it can see the usage of all team accounts without signing in (no email addresses). \"Switch the view password off\" ends this. First make sure those people are invited, and switch wall displays to monitor links."]
+          ]
+        },
+        {
+          id: "set-api",
+          title: "API services",
+          blocks: [
+            ["p", "With an \"Address of LiteLLM\", LiteLLM virtual keys can be added as accounts (for example https://litellm.example.com). OpenRouter needs nothing here."],
+            ["ul", [
+              "A key goes only to the address it was saved with. After a change, enter the keys again.",
+              "With an http address the keys travel unencrypted."
+            ]]
           ]
         },
         {

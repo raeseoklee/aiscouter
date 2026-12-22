@@ -18,7 +18,7 @@ function renderLead() {
   /* below 1200 px the cards drop their third line; `k2` joins the label instead ("내가 사용 중 · 다른 사람 3") */
   const card = (cls, label, value, sub, k2) => h("div", { class: "sc " + cls }, h("span", { class: "k" }, label, k2 ? h("span", { class: "k2" }, " · " + k2) : null), h("span", { class: "v" }, value), h("span", { class: "s" }, sub));
   const link = a => h("button", { type: "button", class: "link", on: { click: () => revealAccount(a.account_id) } }, acctName(a)), join = (list, f) => list.flatMap((x, i) => (i ? [" · ", f(x)] : [f(x)]));
-  box.append(card("", t("s_open"), t("cnt", n("open")), t("s_open_s", A.length)),
+  box.append(card("", t("s_open"), t("cnt", n("open")), t("s_open_s", A.filter(a => !metered(a)).length)),
     card("me", t("s_mine"), t("cnt", mine.length), mine.length ? join(mine.slice(0, 3), link) : t("s_mine_0"), ppl.size ? t("k2_oth", ppl.size) : null),
     card("oth", t("s_oth"), t("n_ppl", ppl.size), oth.length ? join(oth.slice(0, 3), a => { const k = a.use.filter(x => !x.me).length; return k > 1 ? [link(a), " " + t("n_ppl", k)] : link(a); }) : t("s_oth_0")),
     next && Number.isFinite(next.at) ? card("", t("s_next"), cdNode(next.at, now), tn("s_next_s", link(next.a), fmtAt(next.at)), acctName(next.a)) : card("", t("s_next"), "–", t("s_next_0")),

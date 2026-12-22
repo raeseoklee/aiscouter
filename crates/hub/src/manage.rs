@@ -237,8 +237,8 @@ struct NewAccount {
 }
 
 fn check_new(a: &NewAccount) -> Result<(String, String), (&'static str, String)> {
-    if !registry::PROVIDERS.contains(&a.provider.as_str()) {
-        return Err(("invalid_provider", "the provider must be claude or codex".into()));
+    if !aiscouter_core::provider::known(&a.provider) {
+        return Err(("invalid_provider", "the provider must be claude, codex, openrouter or litellm".into()));
     }
     let label = registry::clean_label(&a.label).map_err(|(c, m)| (c, m.to_string()))?;
     Ok((a.provider.clone(), label))
@@ -252,6 +252,10 @@ fn invalid_body() -> Response {
 /// [`Caller::owner`]), or shared ones of a group they manage.
 async fn make(st: &AppState, c: &Caller, items: Vec<(String, String)>, scope: Option<Scope>, groups: Vec<String>, group: Option<String>) -> Result<Vec<Managed>, Response> {
     let owner = c.owner(scope).map_err(refuse)?.map(str::to_string);
+    let needs_url = |p: &str| aiscouter_core::provider::find(p).is_some_and(|p| p.needs_url);
+    if items.iter().any(|(p, _)| needs_url(p)) && read(st, |c| Ok(settings::load(c)?.litellm_url)).await?.is_none() {
+        return Err(refuse("no_litellm_url"));
+    }
     if (scope == Some(Scope::Group)) != group.is_some() {
         return Err(invalid_body());
     }

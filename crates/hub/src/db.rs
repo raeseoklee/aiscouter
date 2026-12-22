@@ -33,7 +33,7 @@ pub fn open(dir: &std::path::Path) -> rusqlite::Result<Connection> {
 /// into another. The first [`BEFORE_PEOPLE`] are all that a backup from before
 /// people existed has.
 pub const TABLES: [(&str, &str); 21] = [
-    ("accounts", "account_id, provider, label, email, plan, status, error, collected_at, agent_version, windows, last_ok_at, updated_at, reset_credits, org"),
+    ("accounts", "account_id, provider, label, email, plan, status, error, collected_at, agent_version, windows, last_ok_at, updated_at, reset_credits, org, spend"),
     ("samples", "account_id, kind, t, used_percent, resets_at"),
     ("managed", "account_id, provider, label, enabled, created_at, sort, deleted_at, keep_history, delete_ready, purged_at, owner, group_id"),
     ("meta", "key, value"),
@@ -106,6 +106,9 @@ fn init_in(conn: &Connection) -> rusqlite::Result<()> {
     if !has_col("reset_credits")? {
         conn.execute_batch("ALTER TABLE accounts ADD COLUMN reset_credits TEXT;")?;
     }
+    if !has_col("spend")? {
+        conn.execute_batch("ALTER TABLE accounts ADD COLUMN spend TEXT;")?;
+    }
     // Organization uuid (Claude) or ChatGPT account id (Codex), for matching
     // what somebody's own machine reports ([`crate::inuse::find_login`]).
     if !has_col("org")? {
@@ -165,8 +168,10 @@ pub fn ingest(
     open: bool,
 ) -> rusqlite::Result<Ingested> {
     let collected = now;
-    // A snapshot without windows (failure, or ok-but-empty) keeps the last good ones.
-    let has_data = snap.status == STATUS_OK && !snap.windows.is_empty();
+    // A snapshot without windows (failure, or ok-but-empty) keeps the last good
+    // ones. An API key without a budget has none, but it has spent something.
+    let spend_json = snap.spend.as_ref().filter(|_| snap.status == STATUS_OK).and_then(|s| serde_json::to_string(s).ok());
+    let has_data = snap.status == STATUS_OK && (!snap.windows.is_empty() || spend_json.is_some());
     let windows_json = if has_data {
         Some(serde_json::to_string(&snap.windows).unwrap_or_else(|_| "[]".into()))
     } else {
@@ -195,8 +200,8 @@ pub fn ingest(
     }
     tx.execute(
         "INSERT INTO accounts (account_id, provider, label, email, plan, status, error,
-             collected_at, agent_version, windows, last_ok_at, updated_at, reset_credits, org)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, COALESCE(?10, '[]'), ?11, ?12, ?14, ?15)
+             collected_at, agent_version, windows, last_ok_at, updated_at, reset_credits, org, spend)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, COALESCE(?10, '[]'), ?11, ?12, ?14, ?15, ?16)
          ON CONFLICT(account_id) DO UPDATE SET
              provider = excluded.provider,
              label = COALESCE(excluded.label, label),
@@ -210,7 +215,8 @@ pub fn ingest(
              last_ok_at = COALESCE(excluded.last_ok_at, last_ok_at),
              updated_at = excluded.updated_at,
              reset_credits = CASE WHEN ?13 THEN ?14 ELSE reset_credits END,
-             org = COALESCE(excluded.org, org)",
+             org = COALESCE(excluded.org, org),
+             spend = COALESCE(excluded.spend, spend)",
         params![
             snap.account_id,
             snap.provider,
@@ -226,7 +232,8 @@ pub fn ingest(
             now,
             is_ok,
             credits_json,
-            snap.org
+            snap.org,
+            spend_json
         ],
     )?;
     if has_data {
@@ -255,7 +262,7 @@ pub fn list_accounts(
                 COALESCE(a.status, CASE m.provider WHEN 'mock' THEN 'ok' ELSE 'auth_error' END),
                 CASE WHEN a.account_id IS NULL AND m.provider <> 'mock' THEN 'not logged in yet' ELSE a.error END,
                 COALESCE(a.collected_at, m.created_at), a.agent_version, COALESCE(a.windows, '[]'),
-                a.last_ok_at, COALESCE(a.updated_at, m.created_at), a.reset_credits, {}
+                a.last_ok_at, COALESCE(a.updated_at, m.created_at), a.reset_credits, {}, a.spend
          FROM managed m LEFT JOIN accounts a ON a.account_id = m.account_id
          WHERE m.deleted_at IS NULL ORDER BY m.sort, m.account_id",
         registry::COLLECTS
@@ -290,6 +297,7 @@ pub fn list_accounts(
                 instance: None,
                 windows: serde_json::from_str::<Vec<Window>>(&windows).unwrap_or_default(),
                 reset_credits,
+                spend: r.get::<_, Option<String>>(14)?.and_then(|j| serde_json::from_str(&j).ok()),
                 org: None,
             },
             last_ok_at: last_ok.map(&fmt),
@@ -441,6 +449,7 @@ mod tests {
             instance: None,
             windows: ws,
             reset_credits: None,
+            spend: None,
             org: None,
         };
         let kinds = |c: &Connection| list_accounts(c, 200, 600, |t| t.to_string()).unwrap()[0].snapshot.windows.iter().map(|w| w.kind.clone()).collect::<Vec<_>>();
@@ -489,6 +498,7 @@ mod tests {
             instance: None,
             windows: vec![],
             reset_credits: Some(ResetCredits { available: 1, expires_at: vec!["1970-01-01T01:00:00Z".into()] }),
+            spend: None,
             org: None,
         };
         ingest(&mut conn, &snap, 100, &[], 10, true).unwrap();

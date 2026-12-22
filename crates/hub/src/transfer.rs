@@ -330,7 +330,7 @@ pub fn stage(data: &Path, reader: bundle::Reader<impl Read>) -> Res<Staged> {
     let mut total = 0;
     let mut seen = HashSet::new();
     for a in &manifest.accounts {
-        if !valid_account_id(&a.account_id) || !registry::PROVIDERS.contains(&a.provider.as_str()) || !seen.insert(&a.account_id) {
+        if !valid_account_id(&a.account_id) || !aiscouter_core::provider::known(&a.provider) || !seen.insert(&a.account_id) {
             return Err("the backup contains an invalid account entry".into());
         }
         let Some(c) = &a.credential else { continue };
@@ -363,7 +363,7 @@ fn check_database(path: &Path, manifest: &Manifest) -> Res<()> {
     let mut listed: Vec<(&str, &str)> = manifest.accounts.iter().map(|a| (a.account_id.as_str(), a.provider.as_str())).collect();
     listed.sort_unstable();
     let rows = registry::all(&conn).map_err(unusable)?;
-    if rows.iter().any(|m| !valid_account_id(&m.account_id) || !registry::PROVIDERS.contains(&m.provider.as_str())) {
+    if rows.iter().any(|m| !valid_account_id(&m.account_id) || !aiscouter_core::provider::known(&m.provider)) {
         return Err("the history database in the backup contains invalid accounts".into());
     }
     let mut stored: Vec<(&str, &str)> = rows.iter().filter(|m| m.deleted_at.is_none()).map(|m| (m.account_id.as_str(), m.provider.as_str())).collect();
@@ -567,8 +567,8 @@ fn put_in_place(conn: &mut Connection, accounts: &Path, staged: &Staged, replace
 /// A saved login that the bundle does not bring identically. (The same one is
 /// there when an earlier import was interrupted just before its commit.)
 fn holds_other_login(accounts: &Path, id: &str, incoming: Option<&AccountEntry>) -> bool {
-    ["claude", "codex"].iter().any(|prov| {
-        let file = accounts.join(id).join(volume::credential_name(prov).unwrap_or_default());
+    aiscouter_core::provider::credential_files().iter().any(|name| {
+        let file = accounts.join(id).join(name);
         match volume::read_regular(&file, MAX_CREDENTIAL) {
             Ok((d, _)) => incoming.and_then(|a| a.credential.as_ref()).is_none_or(|c| c.blob.sha256 != bundle::hex_sha256(&d)),
             Err(e) => e.kind() != io::ErrorKind::NotFound,

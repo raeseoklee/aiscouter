@@ -188,7 +188,7 @@ impl Claude {
         if windows.is_empty() {
             return Err(ProviderError::Other("no usage windows in response".into()));
         }
-        Ok(Collected { email: self.email.clone(), org: self.org.clone(), plan, windows, reset_credits: None })
+        Ok(Collected { email: self.email.clone(), org: self.org.clone(), plan, windows, reset_credits: None, spend: None })
     }
 }
 

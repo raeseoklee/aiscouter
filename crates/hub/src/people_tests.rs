@@ -673,6 +673,51 @@ async fn own_accounts_have_a_limit_and_say_nothing_about_others() {
 }
 
 #[tokio::test]
+async fn api_keys_are_accounts_without_a_mark() {
+    let (app, st) = app();
+    let mut a = set_up(&app).await;
+    let (mut u, _) = join(&app, &mut a, "u@x.test", "user", json!([])).await;
+    let new = |p: &str, l: &str| json!({ "provider": p, "label": l, "scope": "shared" });
+    // LiteLLM needs an address, and only an admin sets it.
+    assert_eq!(a.post(&app, "/api/v1/manage/accounts", new("litellm", "k")).await.1["code"], "no_litellm_url");
+    let url = async |c: &mut Browser, v: Value| c.go(&app, "PATCH", "/api/v1/settings", json!({ "litellm_url": v })).await;
+    assert_eq!(url(&mut u, json!("http://192.0.2.7:4000")).await.0, StatusCode::FORBIDDEN);
+    for bad in ["ftp://192.0.2.7", "http://user:pw@192.0.2.7", "http://192.0.2.7/?a=1", "http://192.0.2.7/#x", "http://192.0.2.7/../x", "192.0.2.7:4000", "http://"] {
+        assert_eq!(url(&mut a, json!(bad)).await.1["code"], "invalid_service_url", "{bad}");
+    }
+    assert_eq!(url(&mut a, json!(" http://192.0.2.7:4000/llm/ ")).await.1["litellm_url"], "http://192.0.2.7:4000/llm");
+    let (c, v) = a.post(&app, "/api/v1/manage/accounts", new("litellm", "k")).await;
+    assert_eq!(c, StatusCode::CREATED, "{v}");
+    let id = v["account_id"].as_str().unwrap().to_string();
+
+    // The gateway gets the address with the job, the browser never does.
+    st.login.touch_gateway(Instant::now());
+    let (c, v) = a.post(&app, "/api/v1/login/start", json!({ "account_id": id })).await;
+    assert_eq!(c, StatusCode::CREATED, "{v}");
+    let job = st.login.take_job(Instant::now(), None, 1).unwrap();
+    assert_eq!((job.provider.as_str(), job.base_url.as_deref()), ("litellm", Some("http://192.0.2.7:4000/llm")));
+
+    // Money without a budget is data; a snapshot of an older collector has none.
+    let snap = |spend: Value, windows: Value| json!({ "account_id": id, "provider": "litellm", "status": "ok", "collected_at": "x", "windows": windows, "spend": spend }).to_string();
+    let store = |body: String| { let mut s: Snapshot = serde_json::from_str(&body).unwrap(); s.instance = None; let r = vec![None; s.windows.len()]; db::ingest(&mut st.db.lock().unwrap(), &s, now_ts(), &r, 100, false).unwrap() };
+    store(snap(json!({ "currency": "USD", "total": 3.5 }), json!([])));
+    let mine = async |a: &mut Browser| a.get(&app, "/api/v1/accounts").await.1["accounts"].as_array().unwrap().iter().find(|x| x["account_id"] == id.as_str()).unwrap().clone();
+    let v = mine(&mut a).await;
+    assert_eq!((&v["spend"], &v["status"], &v["stale"]), (&json!({ "currency": "USD", "total": 3.5 }), &json!("ok"), &json!(false)));
+    assert!(v["last_ok_at"].is_string() && v["use"].is_null() && v["can_use"] == false);
+    store(snap(json!({ "currency": "USD", "period": 5.0, "limit": 10.0 }), json!([{ "kind": "budget", "used_percent": 50.0 }])));
+    assert_eq!(mine(&mut a).await["windows"][0]["kind"], "budget");
+    // The budget was taken away: its window goes too.
+    store(snap(json!({ "currency": "USD", "total": 6.0 }), json!([])));
+    assert_eq!(mine(&mut a).await["windows"], json!([]));
+    let (c, _) = a.post(&app, "/api/v1/use/start", json!({ "kind": "account", "id": id })).await;
+    assert!(c.is_client_error());
+    let weeks = a.get(&app, "/api/v1/stats/week").await.1;
+    assert!(weeks["accounts"].as_array().unwrap().iter().all(|x| x["account_id"] != id.as_str()));
+    assert_eq!(url(&mut a, json!(null)).await.1["litellm_url"], Value::Null);
+}
+
+#[tokio::test]
 async fn the_monitor_row_length_is_a_setting_everybody_receives() {
     let (app, _) = app();
     let mut a = set_up(&app).await;

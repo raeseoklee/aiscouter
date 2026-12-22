@@ -73,7 +73,7 @@ const DEMO = (() => {
   let seeded = false;
   /* the hub's forecast, here from the average pace since the window began */
   function runsOut(a, w, now) {
-    const len = w.kind === "five_hour" ? 5 * HR : w.kind === "weekly" ? 7 * DAY : 0, rs = ts(w.resets_at);
+    const len = w.kind === "five_hour" ? 5 * HR : w.kind === "weekly" ? 7 * DAY : w.kind === "budget" ? 30 * DAY : 0, rs = ts(w.resets_at);
     if (!len || !rs || rs <= now || a.status !== "ok" || a.stale || !a.enabled || !w.used_percent || a.windows.some(x => x.used_percent >= 100)) return w;
     const at = now + (100 - w.used_percent) / w.used_percent * (now - rs + len);
     return at < rs ? Object.assign({}, w, { runs_out_at: iso(at) }) : w;

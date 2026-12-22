@@ -73,7 +73,10 @@ fn run_with(shell: &str, h: &Home, args: &[&str], input: &str, wire: &str, codex
     }
     let mut ch = c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     use std::io::Write;
-    ch.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    // A script that refuses its arguments ends without reading the input.
+    if let Err(e) = ch.stdin.take().unwrap().write_all(input.as_bytes()) {
+        assert_eq!(e.kind(), std::io::ErrorKind::BrokenPipe, "{e}");
+    }
     let o = ch.wait_with_output().unwrap();
     format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
 }

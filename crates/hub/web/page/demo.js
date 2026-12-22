@@ -71,6 +71,13 @@ const DEMO = (() => {
     return ACC;
   }
   let seeded = false;
+  /* the hub's forecast, here from the average pace since the window began */
+  function runsOut(a, w, now) {
+    const len = w.kind === "five_hour" ? 5 * HR : w.kind === "weekly" ? 7 * DAY : 0, rs = ts(w.resets_at);
+    if (!len || !rs || rs <= now || a.status !== "ok" || a.stale || !a.enabled || !w.used_percent || a.windows.some(x => x.used_percent >= 100)) return w;
+    const at = now + (100 - w.used_percent) / w.used_percent * (now - rs + len);
+    return at < rs ? Object.assign({}, w, { runs_out_at: iso(at) }) : w;
+  }
   function accounts() {
     const now = Date.now(), list = ACC || build();
     /* one watch already set, on the second account to open */
@@ -78,7 +85,7 @@ const DEMO = (() => {
     return { exported_at: movedAt ? iso(movedAt) : undefined, generated_at: iso(now), stale_after_secs: 900, /* ?demo=1&stale=1 simulates a newer deployment */
       page_build: params.get("stale") === "1" ? "demo-newer-build" : PAGE_BUILD, board_columns: params.has("cols") ? Number(params.get("cols")) : 10,
       accounts: list.filter(a => !a.deleting && DEMO_P.sees(a)).map(a => Object.assign(DEMO_P.fields(a), watchOk() ? { watched: WATCH.has(a.id) } : {}, { login_state: loginState(a, now), account_id: a.id, provider: a.provider, label: a.label, email: DEMO_P.hides(a) ? null : a.email, plan: a.plan, status: a.status, error: DEMO_P.hides(a) ? null : a.error,
-        collected_at: iso(now - a.collAgo), last_ok_at: a.never ? null : iso(now - (a.lastOkAgo || a.collAgo)), stale: a.stale && a.enabled, spend: a.spend, enabled: a.enabled, agent_version: "0.1.0", windows: a.windows,
+        collected_at: iso(now - a.collAgo), last_ok_at: a.never ? null : iso(now - (a.lastOkAgo || a.collAgo)), stale: a.stale && a.enabled, spend: a.spend, enabled: a.enabled, agent_version: "0.1.0", windows: a.windows.map(w => runsOut(a, w, now)),
         reset_credits: a.credits ? { available: a.credits.length, expires_at: a.credits.map(d => iso(now + d * DAY + 3 * HR)) } : undefined })) };
   }
   function history(id, kind) {

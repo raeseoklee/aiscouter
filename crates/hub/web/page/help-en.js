@@ -66,6 +66,8 @@ const HELP_EN = {
               ["Per-model weekly","Weekly use per model, in small print beside the weekly number."],
               ["Reset credit","How many reset credits a Codex account has, and when they expire. This is information only; use a credit in Codex itself."]
             ]],
+            ["p", "When an account looks set to run out before its reset at the current rate, the expected time is shown under the bar, for example \"Out ~16:40\". In monitor mode it is beside the reset time."],
+            ["p", "The expected time comes from recent use: the last hour for the 5-hour limit, the last 24 hours for the weekly limit. It moves when the pace changes. Nothing is shown when there are too few records, or when the limit should last until the reset."],
             ["p", "An opened account shows its \"Weekly pace\" and tells you whether the limit is reached before the reset at the current rate."]
           ]
         },

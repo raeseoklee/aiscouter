@@ -33,6 +33,7 @@ function mbEl(a, g, now) {
       h("div", { class: "mb-p" }, h("span", { class: "pct " + cls }, w ? (u >= 100 && !old ? t("spent") : pct(u)) : t("na")), h("span", { class: "k" }, t(w === a.five ? "w5" : "wk")))),
     h("div", { class: "gauge " + cls, "aria-hidden": "true" }, h("i", { style: { width: clamp(u, 0, 100) + "%" } })),
     h("div", { class: "mb-r" }, h("span", { class: "when" }, fr ? t("mb_reset", fmtAt(w.reset)) + " · " + leftShort(w.reset - now) : t(w && isIdle(w) ? "idle" : w ? "reset_done" : "na")), five),
+    outPair(w, f5, now, old),
     use ? h("div", { class: "mb-u" }, use) : null);
 }
 

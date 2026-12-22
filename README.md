@@ -22,6 +22,7 @@ aiscouter is a self-hosted dashboard for people and teams who use Claude Code an
 
 - Shows every account at once, with its 5-hour and weekly usage side by side, in a list or as cards.
 - Counts down to each reset, and tells you when a used-up account opens again.
+- Forecasts when a limit runs out: if an account would hit its limit before the reset at its recent pace, the list, the cards and monitor mode show the expected time, for example "Out ~16:40".
 - Marks accounts that have no 5-hour limit as not applicable instead of showing 0%.
 - Shows the weekly use of a single model (for example "Fable 40%") as a small line next to the weekly figure, and, for Codex, the usage-reset credits an account still holds (count and expiry). Both are information only: aiscouter never uses a credit.
 - Shows API keys of OpenRouter and LiteLLM beside the subscriptions: money spent, budget, and when the budget starts again. One key is one account.
